@@ -23,7 +23,10 @@ export function cleanText(s: string | undefined): string | null {
     .replace(/<[^>]+>/g, '')
     .replace(/\r\n/g, '\n')
     .trim()
-  return t === '' ? null : t
+  if (t === '') return null
+  // 開発用の仮データ（「TU2テスト用」など）は使わない
+  if (/テスト|ダミー|^仮/.test(t)) return null
+  return t
 }
 
 export function ja(e: MsgEntry | undefined): string | null {

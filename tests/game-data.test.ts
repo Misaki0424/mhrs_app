@@ -111,3 +111,73 @@ describe('防具', () => {
     }
   })
 })
+
+import weapons from '../src/data/generated/weapons.json'
+import quests from '../src/data/generated/quests.json'
+import gathering from '../src/data/generated/gathering.json'
+import alchemy from '../src/data/generated/alchemy.json'
+import rampageSkills from '../src/data/generated/rampage-skills.json'
+import rampageDecorations from '../src/data/generated/rampage-decorations.json'
+import type { GatheringMap, Quest, RampageDecoration, RampageSkill, SkillAlchemy, Weapon } from '../src/data/types'
+
+const W = weapons as Weapon[]
+const Wid = new Map(W.map((w) => [w.id, w]))
+const RS = new Map((rampageSkills as RampageSkill[]).map((s) => [s.id, s]))
+
+describe('武器', () => {
+  it('14種すべてあり、開発用の仮データが入っていない', () => {
+    expect(new Set(W.map((w) => w.type)).size).toBe(14)
+    expect(W.some((w) => /テスト/.test(w.name))).toBe(false)
+  })
+
+  it('鬼斬破：雷属性・斬破刀Ⅱから強化', () => {
+    const w = W.find((x) => x.name === '鬼斬破')!
+    expect(w.type).toBe('LongSword')
+    expect(w.elements).toEqual([{ type: 'Thunder', val: 27 }])
+    expect(Wid.get(w.upgradeFrom!)?.name).toBe('斬破刀Ⅱ')
+    expect(w.rampageSkillIds.map((id) => RS.get(id)?.name)).toContain('属性強化【雷】Ⅱ')
+  })
+
+  it('強化元は必ず存在し、スロットは大きい順', () => {
+    for (const w of W) {
+      if (w.upgradeFrom) expect(Wid.has(w.upgradeFrom)).toBe(true)
+      expect([...w.slots].sort((a, b) => b - a)).toEqual(w.slots)
+    }
+  })
+
+  it('百竜装飾品は知っている百竜スキルを持つ', () => {
+    for (const d of rampageDecorations as RampageDecoration[]) expect(RS.has(d.rampageSkillId)).toBe(true)
+  })
+})
+
+describe('クエスト', () => {
+  const Q = quests as Quest[]
+  it('リオレウスが目的のクエストが、里・集会所・マスターにある', () => {
+    const r = Q.filter((q) => q.targetIds.includes('002_00'))
+    expect(new Set(r.map((q) => q.category))).toEqual(new Set(['village', 'low', 'high', 'master']))
+    expect(r.find((q) => q.name === 'リオレウス警報発令中')?.mapName).toBe('溶岩洞')
+  })
+  it('★は1〜7、マップ名がある', () => {
+    for (const q of Q) {
+      expect(q.star).toBeGreaterThanOrEqual(1)
+      expect(q.star).toBeLessThanOrEqual(7)
+    }
+    expect(Q.filter((q) => !q.mapName).length).toBeLessThan(Q.length * 0.05)
+  })
+})
+
+describe('採取', () => {
+  it('マスターのカブレライト鉱石は大社跡と密林で採れる', () => {
+    const G = gathering as GatheringMap[]
+    const id = [...I.values()].find((i) => i.name === 'カブレライト鉱石')!.id
+    const maps = G.filter((g) => g.points.some((p) => p.loot.master?.some((e) => e.itemId === id))).map((g) => g.name)
+    expect(maps).toEqual(expect.arrayContaining(['大社跡', '密林']))
+  })
+})
+
+describe('護石の錬金', () => {
+  it('攻撃スキルは錬金で出る（覇気・円環を含む）', () => {
+    const a = (alchemy as SkillAlchemy[]).find((x) => S.get(x.skillId)?.name === '攻撃')!
+    expect(a.patterns.map((p) => p.pattern)).toEqual(expect.arrayContaining(['AlchemyHaki', 'AlchemyEnkan']))
+  })
+})

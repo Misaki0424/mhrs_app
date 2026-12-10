@@ -135,3 +135,114 @@ export interface Monster {
   rewards: Partial<Record<Rank, RewardTable[]>>
   anomaly: AnomalyReward[]
 }
+
+// ---------------------------------------------------------------- 武器
+export type WeaponType =
+  | 'GreatSword' | 'LongSword' | 'ShortSword' | 'DualBlades' | 'Hammer' | 'Horn' | 'Lance'
+  | 'GunLance' | 'SlashAxe' | 'ChargeAxe' | 'InsectGlaive' | 'LightBowgun' | 'HeavyBowgun' | 'Bow'
+export const WEAPON_TYPES: { key: WeaponType; label: string }[] = [
+  { key: 'GreatSword', label: '大剣' }, { key: 'LongSword', label: '太刀' }, { key: 'ShortSword', label: '片手剣' },
+  { key: 'DualBlades', label: '双剣' }, { key: 'Hammer', label: 'ハンマー' }, { key: 'Horn', label: '狩猟笛' },
+  { key: 'Lance', label: 'ランス' }, { key: 'GunLance', label: 'ガンランス' }, { key: 'SlashAxe', label: 'スラッシュアックス' },
+  { key: 'ChargeAxe', label: 'チャージアックス' }, { key: 'InsectGlaive', label: '操虫棍' },
+  { key: 'LightBowgun', label: 'ライトボウガン' }, { key: 'HeavyBowgun', label: 'ヘビィボウガン' }, { key: 'Bow', label: '弓' },
+]
+export type ElementType = 'Fire' | 'Water' | 'Thunder' | 'Ice' | 'Dragon' | 'Poison' | 'Sleep' | 'Paralyze' | 'Bomb'
+export const ELEMENT_LABEL: Record<ElementType, string> = {
+  Fire: '火', Water: '水', Thunder: '雷', Ice: '氷', Dragon: '龍', Poison: '毒', Sleep: '睡眠', Paralyze: '麻痺', Bomb: '爆破',
+}
+
+export interface Weapon {
+  id: string
+  type: WeaponType
+  name: string
+  rare: number
+  atk: number
+  /** 会心率（%） */
+  crit: number
+  def: number
+  elements: { type: ElementType; val: number }[]
+  slots: number[]
+  /** 百竜装飾品のスロット */
+  rampageSlots: number[]
+  /** 選べる百竜スキル */
+  rampageSkillIds: string[]
+  /** 切れ味：赤・橙・黄・緑・青・白・紫の長さ。匠で伸びる分は handicraft */
+  sharpness: number[] | null
+  handicraft: number[] | null
+  /** 生産の素材 */
+  craft: Material[]
+  /** 強化元と、強化の素材 */
+  upgradeFrom: string | null
+  upgrade: Material[]
+}
+
+export interface RampageSkill {
+  id: string
+  name: string
+  explain: string
+}
+export interface RampageDecoration {
+  id: string
+  name: string
+  slotLv: number
+  rare: number
+  rampageSkillId: string
+  materials: Material[]
+}
+
+// ---------------------------------------------------------------- 採取
+export interface GatheringPoint {
+  popId: number
+  /** このマップにある同じ種類の採取ポイントの数 */
+  count: number
+  loot: Partial<Record<Rank, RewardEntry[]>>
+}
+export interface GatheringMap {
+  mapId: number
+  name: string
+  points: GatheringPoint[]
+}
+
+// ---------------------------------------------------------------- クエスト
+export type QuestCategory = 'village' | 'low' | 'high' | 'master'
+export const QUEST_CATEGORY_LABEL: Record<QuestCategory, string> = { village: '里', low: '集会所 下位', high: '集会所 上位', master: 'マスター' }
+export interface Quest {
+  no: number
+  name: string
+  category: QuestCategory
+  /** ★の数 */
+  star: number
+  /** 特殊許可などの「★7EX」相当 */
+  ex: boolean
+  types: string[]
+  mapId: number
+  mapName: string | null
+  /** 目的の文（例「リオレウス1頭の狩猟」） */
+  goal: string | null
+  targetIds: string[]
+  monsterIds: string[]
+  /** 基本報酬・追加報酬（モンスターの報酬は別：Monster.rewards） */
+  rewards: RewardTable[]
+}
+
+// ---------------------------------------------------------------- 護石の錬金
+export type AlchemyPattern = 'Alchemy1' | 'Alchemy2' | 'Alchemy3' | 'Alchemy4' | 'Alchemy5' | 'AlchemyShinki' | 'AlchemyTensei' | 'AlchemyKyokkou' | 'AlchemyHaki' | 'AlchemyEnkan'
+export const ALCHEMY_LABEL: Record<AlchemyPattern, string> = {
+  Alchemy1: '水鏡', Alchemy2: '陽炎', Alchemy3: '月虹', Alchemy4: '幽玄', Alchemy5: '輪廻',
+  AlchemyShinki: '神気', AlchemyTensei: '転生', AlchemyKyokkou: '旭光', AlchemyHaki: '覇気', AlchemyEnkan: '円環',
+}
+/** スキルが護石の錬金でどう出るか */
+export interface SkillAlchemy {
+  skillId: string
+  grade: string
+  patterns: {
+    pattern: AlchemyPattern
+    /** そのスキルが選ばれやすさ（重み） */
+    pick: number
+    /** 1つ目のスキルとして出たときの Lv1〜7 の確率（%） */
+    skill1: number[]
+    /** 2つ目のスキルとして出たときの Lv1〜7 の確率（%） */
+    skill2: number[]
+  }[]
+}

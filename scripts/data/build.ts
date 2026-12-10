@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { guidMap, ja, nameMap, pad, pick, tagged, type Raw } from './mhrice-raw.ts'
 import type {
   AnomalyReward, ArmorPart, ArmorPiece, ArmorSeries, Condition, ConditionKey, DataMeta, Decoration,
-  Hitzone, Item, Material, Monster, Rank, RewardEntry, RewardTable, Skill,
+  ElementType, GatheringMap, GatheringPoint, Hitzone, Item, Material, Monster, Quest, QuestCategory,
+  RampageDecoration, RampageSkill, Rank, RewardEntry, RewardTable, Skill, SkillAlchemy, AlchemyPattern, Weapon, WeaponType,
 } from '../../src/data/types.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
@@ -419,11 +420,237 @@ for (const [list, large] of [[d.monsters, true], [d.small_monsters, false]] as [
   }
 }
 
+// ---------------------------------------------------------------- 百竜スキル・百竜装飾品
+const rsNames = nameMap(d.hyakuryu_skill_name_msg, d.hyakuryu_skill_name_msg_mr)
+const rsExplains = nameMap(d.hyakuryu_skill_explain_msg, d.hyakuryu_skill_explain_msg_mr)
+const rampageSkills = new Map<string, RampageSkill>()
+for (const p of d.hyakuryu_skill.param) {
+  const t = tagged(p.id)
+  if (!t || t[0] !== 'Skill') continue
+  const name = pick(rsNames, `HyakuryuSkill_${pad(t[1], 3)}_Name`)
+  if (!name) continue
+  rampageSkills.set(`r${t[1]}`, { id: `r${t[1]}`, name, explain: pick(rsExplains, `HyakuryuSkill_${pad(t[1], 3)}_Explain`) ?? '' })
+}
+const rampageSkillId = (raw: unknown) => {
+  const t = tagged(raw)
+  return t && t[0] === 'Skill' && rampageSkills.has(`r${t[1]}`) ? `r${t[1]}` : null
+}
+const rdNames = nameMap(d.hyakuryu_decos_name_msg)
+const rdProducts = new Map<string, Raw>()
+for (const p of d.hyakuryu_decos_product.param) {
+  const t = tagged(p.id)
+  if (t) rdProducts.set(`rd${t[1]}`, p)
+}
+const rampageDecorations: RampageDecoration[] = []
+for (const p of [...d.hyakuryu_decos.param].sort((a: Raw, b: Raw) => a.sort_id - b.sort_id)) {
+  const t = tagged(p.id)
+  if (!t) continue
+  const id = `rd${t[1]}`
+  const name = pick(rdNames, `HyakuryuDeco_${pad(t[1], 3)}_Name`)
+  const sid = rampageSkillId(p.hyakuryu_skill_id)
+  const product = rdProducts.get(id)
+  if (!name || !sid || !product) continue
+  rampageDecorations.push({
+    id, name, slotLv: p.decoration_lv, rare: p.rare, rampageSkillId: sid,
+    materials: materials(product.item_id_list, product.item_num_list, product.material_category, product.point),
+  })
+}
+
+// ---------------------------------------------------------------- 武器
+const WEAPON_KEYS: [string, WeaponType][] = [
+  ['great_sword', 'GreatSword'], ['long_sword', 'LongSword'], ['short_sword', 'ShortSword'], ['dual_blades', 'DualBlades'],
+  ['hammer', 'Hammer'], ['horn', 'Horn'], ['lance', 'Lance'], ['gun_lance', 'GunLance'], ['slash_axe', 'SlashAxe'],
+  ['charge_axe', 'ChargeAxe'], ['insect_glaive', 'InsectGlaive'], ['light_bowgun', 'LightBowgun'], ['heavy_bowgun', 'HeavyBowgun'], ['bow', 'Bow'],
+]
+/** 入れ子の base を1段に */
+function flatBase(o: Raw, acc: Raw = {}): Raw {
+  for (const [k, v] of Object.entries(o)) {
+    if (k === 'base' && v && typeof v === 'object' && !Array.isArray(v)) flatBase(v as Raw, acc)
+    else acc[k] = v
+  }
+  return acc
+}
+const ELEMENTS = new Set(['Fire', 'Water', 'Thunder', 'Ice', 'Dragon', 'Poison', 'Sleep', 'Paralyze', 'Bomb'])
+const weapons: Weapon[] = []
+for (const [key, wtype] of WEAPON_KEYS) {
+  const w = d[key]
+  // 実際の ID の種類名（片手剣は ShortSword など）は base_data から読む
+  const names = nameMap(w.name, w.name_mr)
+  const byId = (list: Raw[]) => {
+    const m = new Map<string, Raw>()
+    for (const p of list) {
+      const f = flatBase(p)
+      const t = tagged(f.id)
+      if (t) m.set(`${t[0]}-${t[1]}`, f)
+    }
+    return m
+  }
+  const product = byId(w.product.param)
+  const process = byId(w.process.param)
+  // 派生の木：(木の種類, 番号) → 武器
+  const treePos = new Map<string, string>()
+  for (const t of w.tree.param) {
+    const id = tagged(t.weapon_id)
+    if (id) treePos.set(`${emKey(t.tree_type)}|${t.index}`, `${id[0]}-${id[1]}`)
+  }
+  const prevOf = new Map<string, string>()
+  for (const t of w.tree.param) {
+    const id = tagged(t.weapon_id)
+    if (!id || !tagged(t.prev_weapon_type) || t.prev_weapon_index < 0) continue
+    const prev = treePos.get(`${emKey(t.prev_weapon_type)}|${t.prev_weapon_index}`)
+    if (prev) prevOf.set(`${id[0]}-${id[1]}`, prev)
+  }
+  for (const raw of [...w.base_data.param].sort((a: Raw, b: Raw) => flatBase(a).sort_id - flatBase(b).sort_id)) {
+    const f = flatBase(raw)
+    const t = tagged(f.id)
+    if (!t) continue
+    const id = `${t[0]}-${t[1]}`
+    const name = pick(names, `W_${t[0]}_${pad(t[1], 3)}_Name`)
+    if (!name || f.atk <= 0) continue // 名前のない・攻撃力0の仮データは省く
+    const elements: Weapon['elements'] = []
+    if (ELEMENTS.has(f.main_element_type) && f.main_element_val > 0) elements.push({ type: f.main_element_type as ElementType, val: f.main_element_val })
+    if (ELEMENTS.has(f.sub_element_type) && f.sub_element_val > 0) elements.push({ type: f.sub_element_type as ElementType, val: f.sub_element_val })
+    const toSlots = (counts: number[]) => {
+      const out: number[] = []
+      counts.forEach((c, i) => { for (let k = 0; k < c; k++) out.push(i + 1) })
+      return out.sort((a, b) => b - a)
+    }
+    const pr = product.get(id)
+    const pc = process.get(id)
+    weapons.push({
+      id,
+      type: wtype,
+      name,
+      rare: f.rare_type,
+      atk: f.atk,
+      crit: f.critical_rate,
+      def: f.def_bonus,
+      elements,
+      slots: toSlots(f.slot_num_list),
+      rampageSlots: toSlots(f.hyakuryu_slot_num_list),
+      rampageSkillIds: (f.hyakuryu_skill_id_list as unknown[]).map(rampageSkillId).filter((x): x is string => !!x),
+      sharpness: f.sharpness_val_list ?? null,
+      handicraft: f.takumi_val_list ?? null,
+      craft: pr ? materials(pr.item, pr.item_num, pr.material_category, pr.material_category_num) : [],
+      upgradeFrom: prevOf.get(id) ?? null,
+      upgrade: pc ? materials(pc.item, pc.item_num, pc.material_category, pc.material_category_num) : [],
+    })
+  }
+}
+
+// ---------------------------------------------------------------- マップ・採取
+const mapNames = nameMap(d.map_name, d.map_name_mr)
+// MHRice と同じ：番号 12〜15 は名前の番号がずれている
+function mapName(id: number): string | null {
+  const nameId = ({ 12: 31, 13: 32, 14: 41, 15: 42 } as Record<number, number>)[id] ?? id
+  return pick(mapNames, `Stage_Name_${pad(nameId, 2)}`)
+}
+const popLot = new Map<string, Raw>()
+for (const p of d.item_pop_lot.param) popLot.set(`${p.pop_id}|${p.field_type}`, p)
+const gathering: GatheringMap[] = []
+for (const [key, m] of Object.entries(d.maps as Record<string, Raw>)) {
+  const mapId = Number(key)
+  const name = mapName(mapId)
+  if (!name) continue
+  const counts = new Map<number, number>()
+  for (const pop of m.pops) {
+    const item = pop.kind?.Item
+    if (!item?.behavior?.enabled) continue
+    counts.set(item.behavior.pop_id, (counts.get(item.behavior.pop_id) ?? 0) + 1)
+  }
+  const points: GatheringPoint[] = []
+  for (const [popId, count] of [...counts.entries()].sort((a, b) => a[0] - b[0])) {
+    const lot = popLot.get(`${popId}|${mapId}`) ?? popLot.get(`${popId}|-1`)
+    if (!lot) continue
+    const loot: GatheringPoint['loot'] = {}
+    const low = entries(lot.lower_id, lot.lower_num, lot.lower_probability)
+    const high = entries(lot.upper_id, lot.upper_num, lot.upper_probability)
+    const master = entries(lot.master_id, lot.master_num, lot.master_probability)
+    if (low.length) loot.low = low
+    if (high.length) loot.high = high
+    if (master.length) loot.master = master
+    points.push({ popId, count, loot })
+  }
+  if (points.length) gathering.push({ mapId, name, points })
+}
+
+// ---------------------------------------------------------------- クエスト
+const emToMonster = new Map<string, string>()
+for (const m of [...d.monsters, ...d.small_monsters]) {
+  const id = `${pad(m.id, 3)}_${pad(m.sub_id, 2)}`
+  if (seenMonsters.has(id)) emToMonster.set(emKey(m.em_type), id)
+}
+const questMsgs = nameMap(
+  d.quest_hall_msg_mr, d.quest_hall_msg_mr2, d.quest_hall_msg, d.quest_village_msg_mr, d.quest_village_msg,
+  d.quest_tutorial_msg, d.quest_arena_msg, d.quest_dlc_msg,
+)
+const questRewards = new Map<number, Raw>()
+for (const r of [...d.quest_data_for_reward.param, ...d.quest_data_for_reward_mr.param]) questRewards.set(r.quest_numer, r)
+const asList = (x: Raw | Raw[] | undefined) => (Array.isArray(x) ? x : x ? [x] : []).flatMap((y: Raw) => y.param ?? [])
+const questParams: Raw[] = [
+  ...d.normal_quest_data.param, ...d.normal_quest_data_mr.param, ...d.dl_quest_data.param, ...asList(d.dl_quest_data_mr),
+]
+const CATEGORY: Record<string, QuestCategory> = { Village: 'village', Low: 'low', High: 'high', Master: 'master' }
+const quests: Quest[] = []
+const seenQuests = new Set<number>()
+for (const q of questParams) {
+  if (!q.quest_no || seenQuests.has(q.quest_no)) continue
+  const tag = `QN${pad(q.quest_no, 6)}`
+  const name = pick(questMsgs, `${tag}_01_MR`, `${tag}_01`)
+  const category = CATEGORY[q.enemy_level as string]
+  if (!name || !category) continue
+  seenQuests.add(q.quest_no)
+  const lv = /^QL(\d+)(Ex)?$/.exec(q.quest_level)
+  const monstersIn = (list: unknown[]) => [...new Set(list.map((e) => emToMonster.get(emKey(e))).filter((x): x is string => !!x))]
+  const r = questRewards.get(q.quest_no)
+  const rewards = r
+    ? [
+        rewardLotTable(r.common_material_reward_table_index, '基本報酬'),
+        rewardLotTable(r.additional_target_reward_table_index, '追加の目的報酬'),
+        ...(r.additional_quest_reward_table_index as number[]).map((i) => rewardLotTable(i, '追加報酬')),
+      ].filter((t): t is RewardTable => !!t)
+    : []
+  quests.push({
+    no: q.quest_no,
+    name,
+    category,
+    star: lv ? Number(lv[1]) : 0,
+    ex: !!lv?.[2],
+    types: (q.quest_type as string[]).filter((x) => x !== 'None'),
+    mapId: q.map_no,
+    mapName: mapName(q.map_no),
+    goal: pick(questMsgs, `${tag}_04_MR`, `${tag}_04`),
+    targetIds: monstersIn(q.tgt_em_type),
+    monsterIds: monstersIn(q.boss_em_type),
+    rewards,
+  })
+}
+
+// ---------------------------------------------------------------- 護石の錬金
+const alchemyBySkill = new Map<string, SkillAlchemy>()
+for (const a of d.alchemy_pl_skill.param) {
+  const sid = skillId(a.skill_id)
+  if (!sid || !skills.has(sid)) continue
+  const dummy = a.pick_rate === 0 && [...a.skill1_rate_list, ...a.skill2_rate_list, ...a.miss_rate_list].every((x: number) => x === 0)
+  if (dummy) continue
+  if (!alchemyBySkill.has(sid)) alchemyBySkill.set(sid, { skillId: sid, grade: a.grade, patterns: [] })
+  alchemyBySkill.get(sid)!.patterns.push({
+    pattern: a.patturn as AlchemyPattern,
+    pick: a.pick_rate,
+    skill1: a.skill1_rate_list,
+    skill2: a.skill2_rate_list,
+  })
+}
+
 // ---------------------------------------------------------------- 書き出し
 // 使われているアイテムだけ残す（報酬・素材・珠など）
 const used = new Set<string>()
 const useMat = (ms: Material[]) => ms.forEach((m) => m.itemId && used.add(m.itemId))
 decorations.forEach((x) => useMat(x.materials))
+rampageDecorations.forEach((x) => useMat(x.materials))
+weapons.forEach((w) => { useMat(w.craft); useMat(w.upgrade) })
+gathering.forEach((g) => g.points.forEach((p) => Object.values(p.loot).forEach((es) => es.forEach((e) => used.add(e.itemId)))))
+quests.forEach((q) => q.rewards.forEach((t) => t.entries.forEach((e) => used.add(e.itemId))))
 armor.forEach((s) => s.pieces.forEach((p) => useMat(p.materials)))
 monsters.forEach((m) => {
   Object.values(m.rewards).forEach((ts) => ts.forEach((t) => t.entries.forEach((e) => used.add(e.itemId))))
@@ -456,6 +683,13 @@ write('skills.json', [...skills.values()])
 write('decorations.json', decorations)
 write('armor.json', armor)
 write('monsters.json', monsters)
+write('weapons.json', weapons)
+write('rampage-skills.json', [...rampageSkills.values()])
+write('rampage-decorations.json', rampageDecorations)
+write('gathering.json', gathering)
+write('quests.json', quests)
+write('alchemy.json', [...alchemyBySkill.values()])
 writeFileSync(join(ROOT, '.cache', 'build-log.txt'), log.join('\n'))
 console.log(`アイテム ${itemList.length}・スキル ${skills.size}・装飾品 ${decorations.length}・防具シリーズ ${armor.length}・モンスター ${monsters.length}`)
+console.log(`武器 ${weapons.length}・百竜スキル ${rampageSkills.size}・百竜装飾品 ${rampageDecorations.length}・採取マップ ${gathering.length}・クエスト ${quests.length}・錬金のスキル ${alchemyBySkill.size}`)
 console.log(`注意 ${log.length} 件（.cache/build-log.txt）`)
