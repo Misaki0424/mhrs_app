@@ -9,6 +9,7 @@ if (!url || !publishableKey) {
 }
 
 // 画面側では公開してよい publishable キーだけを使う（secret キーは絶対に入れない）
-export const supabase = createClient(url ?? '', publishableKey ?? '', {
+// 設定がないときも画面は開けるように、仮の値でつくる（ログインはできないが、読み取りのお試しなどは使える）
+export const supabase = createClient(url || 'http://localhost:54321', publishableKey || 'not-configured', {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 })
