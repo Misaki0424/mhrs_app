@@ -21,6 +21,10 @@ const name = computed(() => auth.profile?.name ?? '')
 
     <section class="group">
       <SectionTitle><template #title>これから作るもの</template></SectionTitle>
+      <UiCard variant="paper" to="/lab/scan">
+        <strong class="display">読み取りのお試し</strong>
+        <span class="sub">Switch の画面をカメラで映して、護石・珠・名前を読み取れるか試します。</span>
+      </UiCard>
       <UiCard variant="paper">
         <strong class="display">機能はこれから足していきます</strong>
         <span class="sub">画面を足すときは src/router/index.ts と src/components/AppShell.vue のメニューに1行ずつ足します。</span>

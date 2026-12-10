@@ -20,6 +20,8 @@
 
 ゲームのデータは [MHRice](https://github.com/wwylele/mhrice)（MIT / Apache-2.0）の公開データから作っています。
 
+画面の文字の読み取りには [tesseract.js](https://github.com/naptha/tesseract.js)（Apache-2.0）と、その日本語データ（tessdata、Apache-2.0）を使っています。くわしくは docs/SCAN.md。
+
 ## よく使うコマンド
 
 ```bash

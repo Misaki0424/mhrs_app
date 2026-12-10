@@ -16,7 +16,9 @@
   "dependencies": {
     "@fontsource/noto-sans-jp": "^5.3.1",
     "@supabase/supabase-js": "^2.118.0",
+    "@tesseract.js-data/jpn": "^1.0.0",
     "pinia": "^3.0.4",
+    "tesseract.js": "^7.0.0",
     "vue": "^3.5.44",
     "vue-router": "^4.6.4"
   },

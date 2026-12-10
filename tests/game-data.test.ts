@@ -87,6 +87,17 @@ describe('装飾品・スキル', () => {
     }
     expect([...S.values()].map((s) => s.name)).toEqual(expect.arrayContaining(['攻撃', '見切り', '超会心', '業鎧【修羅】', '狂竜症【蝕】']))
   })
+
+  it('最大Lvはゲームと同じ（攻撃7・見切り7・超会心3・フルチャージ3）で、Lv1の説明から入っている', () => {
+    const byName = new Map([...S.values()].map((s) => [s.name, s]))
+    expect(byName.get('攻撃')!.maxLevel).toBe(7)
+    expect(byName.get('攻撃')!.levels[0]).toContain('３')
+    expect(byName.get('見切り')!.maxLevel).toBe(7)
+    expect(byName.get('超会心')!.maxLevel).toBe(3)
+    expect(byName.get('フルチャージ')!.maxLevel).toBe(3)
+    expect(byName.get('力の解放')!.maxLevel).toBe(5)
+    for (const s of S.values()) expect(s.levels.every((t) => t !== '')).toBe(true)
+  })
 })
 
 describe('防具', () => {

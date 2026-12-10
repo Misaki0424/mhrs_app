@@ -108,15 +108,16 @@ for (const p of d.equip_skill.param) {
     warn(`スキルの名前なし ${id}`)
     continue
   }
+  // max_level は 0 始まり（攻撃は 6 = Lv1〜7）。説明のキーも _00_ が Lv1
   const levels: string[] = []
-  for (let lv = 1; lv <= p.max_level; lv++) {
+  for (let lv = 0; lv <= p.max_level; lv++) {
     levels.push(pick(skillDetails, `${tag}_${pad(lv, 2)}_Detail_MR`, `${tag}_${pad(lv, 2)}_Detail`) ?? '')
   }
   skills.set(id, {
     id,
     name,
     explain: pick(skillExplains, `${tag}_Explain_MR`, `${tag}_Explain`) ?? '',
-    maxLevel: p.max_level,
+    maxLevel: p.max_level + 1,
     levels,
     decoIds: [],
   })

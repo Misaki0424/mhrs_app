@@ -10,3 +10,6 @@ supabase/.branches
 
 # ゲームデータの元ファイル（約120MB。npm run data:download で取る）
 .cache
+
+# 文字の読み取りのファイル（vite が node_modules からコピーする）
+public/ocr

@@ -9,6 +9,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/terms', name: 'terms', component: () => import('@/views/TermsView.vue'), meta: { title: '利用規約' } },
 
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { requiresAuth: true } },
+  // 読み取りのお試し（ログインなしで開ける。スマホで https のページから開く）
+  { path: '/lab/scan', name: 'scan-lab', component: () => import('@/views/ScanLabView.vue'), meta: { title: '読み取りのお試し' } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { requiresAuth: true, title: 'マイページ' } },
   // 部品の見本帳（開発中だけ）
   ...(import.meta.env.DEV ? [{ path: '/ui', name: 'ui', component: () => import('@/views/UiCatalogView.vue') }] : []),
