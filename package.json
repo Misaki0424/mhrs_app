@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "data:download": "node scripts/data/download.ts",
+    "data:build": "node scripts/data/build.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-jp": "^5.3.1",

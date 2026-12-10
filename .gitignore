@@ -7,3 +7,6 @@ dist
 .DS_Store
 supabase/.temp
 supabase/.branches
+
+# ゲームデータの元ファイル（約120MB。npm run data:download で取る）
+.cache

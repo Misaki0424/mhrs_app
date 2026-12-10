@@ -12,8 +12,13 @@
 ## はじめに
 
 - 設定のしかた：[docs/SETUP.md](docs/SETUP.md)
+- ゲームデータの作り方：[docs/DATA.md](docs/DATA.md)
 - ログイン方式の安全性の確認：[docs/SECURITY.md](docs/SECURITY.md)
 - デザインの決まりごと：[docs/design-rules.md](docs/design-rules.md)（見本は `npm run dev` → http://localhost:5173/ui）
+
+## データの出どころ
+
+ゲームのデータは [MHRice](https://github.com/wwylele/mhrice)（MIT / Apache-2.0）の公開データから作っています。
 
 ## よく使うコマンド
 
@@ -33,10 +38,11 @@ src/
   stores/         Pinia（ログイン状態など）
   router/         画面とURLの対応
   views/          画面（ログイン・初回設定・ホーム・マイページ・利用規約・部品の見本帳）
-  data/           ゲームのデータ（モンスター・武器など）を置く予定
+  data/           ゲームデータの形（types.ts）と、作ったデータ（generated/）
 supabase/
   migrations/     表・見える範囲のルール・関数
   functions/      サーバー処理（google-login）
+scripts/data/     ゲームデータを作る道具（MHRice のデータから変換）
 tests/            テスト
 docs/             手順書・安全性の確認・デザインの決まり
 ```

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { PageHeader, SectionTitle, UiButton } from '@/components/ui'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
+import meta from '@/data/generated/meta.json'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -46,6 +47,14 @@ async function signOut() {
       </form>
       <p v-if="message" class="sub" role="status">{{ message }}</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </section>
+
+    <section class="group">
+      <SectionTitle><template #title>データについて</template></SectionTitle>
+      <p class="sub">
+        ゲームのデータ（Ver{{ meta.gameVersion }}）は <a :href="meta.sourceUrl" target="_blank" rel="noopener noreferrer">MHRice</a> の公開データから作っています。
+        株式会社カプコンとは関係ありません。
+      </p>
     </section>
 
     <section class="group">
