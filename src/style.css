@@ -1,0 +1,134 @@
+/* =====================================================================
+   デザインのテーマ：「霧の朝」（idv-app から引き継いだ見た目）
+   青い霧の地に、生成りのカード。メインカラーはオレンジ（押すもの・今いる場所・見出しだけ）。
+   値は変数だけを使い、画面に色を直接書かない。
+   決まりごとの説明は docs/design-rules.md
+   ===================================================================== */
+:root {
+  /* ---- 形・余白・字体（テーマに関係なく共通） ---- */
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --gutter: 32px;         /* 画面の左右の余白。ヘッダーの文字と中身の左端をこれでそろえる（スマホは 16px） */
+  /* 近接：似たものは近く、違うまとまりは離す。この4段だけを使う */
+  --sp-line: 4px;         /* 1つの項目の中の行と行（名前と段位など） */
+  --sp-item: 12px;        /* 同じ種類の項目どうし（カードとカード）・見出しと中身 */
+  --sp-pad: 20px;         /* カードの内側 */
+  --sp-group: 40px;       /* 違うまとまりどうし（「続きから」と「質問」など） */
+  --font-body: 'Noto Sans JP', system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  --font-display: var(--font-body);
+}
+
+/* 色（テーマ「霧の朝」） */
+:root {
+  color-scheme: light;
+  --bg: #dfe5ee;          /* 青い霧の地 */
+  --bg-deep: #d5dce7;
+  --surface: #fbf8f2;     /* 生成り（純白にしない） */
+  --surface-2: #f2eee6;
+  --border-weak: #e6e0d4;
+  --border: #cfd6e1;
+  --border-strong: #bcc5d2;
+  --line-strong: #a7b1c0;
+  --line-hover: #8a95a7;
+  --text: #262b36;
+  --text-2: #3d4452;
+  --text-sub: #525a6a;
+  --text-faint: #5d6575;  /* 地に対して約4.6:1 */
+  --accent: #f0883a;      /* 塗り（ボタン・今いる場所） */
+  --accent-hover: #e47a2a;
+  --accent-ink: #b4520f;  /* 文字や線に使うときのオレンジ（明るい地で読める濃さ） */
+  --accent-deep: #c9661c;
+  --accent-soft: #fde6d4;
+  --accent-soft-2: #feeee2;
+  --accent-soft-3: #fbdcc4;
+  --on-accent: #2b1708;   /* オレンジの上の文字 */
+  --accent-edge: #c9661c;
+  --title: #b4520f;
+  --card: #fbf8f2;
+  --card-hi: #fff1e6;
+  --card-text: #262b36;
+  --card-sub: #5c6474;
+  --card-radius: 20px;
+  --card-shadow: 0 4px 0 #ccd4e0;
+  --card-border: 1px solid #d3dae4; /* 明るい地でも1枚ずつの囲いがはっきり見えるように */
+  --card-chip: rgba(38, 43, 54, 0.06);
+  --hero-bg: #fde3cf;     /* ロゴの丸・目立たせたい札：淡いオレンジ */
+  --hero-text: #2b2118;
+  --hero-sub: #6e5a4a;
+  --hero-kick: #b4520f;
+  --tile-a: #fbd6b8; --tile-a-fg: #a24a0e;
+  --tile-b: #c9d9f0; --tile-b-fg: #3d5f93;
+  /* 小さなラベルの色（中身が決まったら、意味のある名前に付け替える） */
+  --info-bg: #dceaf3; --info-fg: #2f6b85;
+  --warm-bg: #fbe0dc; --warm-fg: #a8402e;
+  --nav-bg: #fbf8f2;
+  --danger: #c8402a;
+  --danger-text: #b33a26;
+  --danger-soft: #fbe3df;
+  --success: #3f8a4a;
+  /* 選んでいる切り替えは白く浮かせる。2番目のボタンは白地に枠（暗い塗りにしない） */
+  --sel-bg: #ffffff; --sel-text: var(--text); --sel-shadow: 0 1px 3px rgba(40, 60, 90, 0.2);
+  --btn2-bg: #ffffff; --btn2-hover: #f2eee6; --btn2-text: var(--text); --btn2-border: var(--border-strong);
+  /* くすみパステル（種類の見分けに使う。文字は濃い茶） */
+  --pastel-blue: #7fa6d6; --pastel-pink: #d69ab0; --pastel-purple: #a99ad8; --pastel-green: #8fbf8a;
+  --paper: #fbf8f2;
+  --ink: var(--card-text);
+  --ink-sub: var(--card-sub);
+}
+@media (max-width: 760px) {
+  :root { --gutter: 16px; --sp-pad: 16px; --sp-group: 32px; }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #app { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+/* 日本語の折り返し：文節で折り返して、1文字だけ次の行に落ちるのを防ぐ（見出し・短い文） */
+.phrase { word-break: auto-phrase; text-wrap: pretty; }
+a { color: var(--accent-ink); }
+
+/* ---- 見出し：画面の名前とカードの題だけ見出し用の字体。飾りは付けない ---- */
+/* palt：かなの間を詰めて、見出しが間延びしないようにする */
+h1 { font-family: var(--font-display); font-weight: 700; font-feature-settings: 'palt'; }
+.display { font-family: var(--font-display); font-weight: 700; font-feature-settings: 'palt'; }
+/* 区切りの見出し：オレンジの太字。飾りは付けない */
+.section-title {
+  margin: 0; display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-display); font-size: 13px; font-weight: 800; color: var(--title); font-feature-settings: 'palt';
+}
+
+/* ---- ボタン：オレンジ（いちばん大事）・枠（ふつう）・文字（控えめ）・危険 ---- */
+.btn {
+  height: 40px; padding: 0 20px; border: none; border-radius: var(--radius-s);
+  font-weight: 700; cursor: pointer;
+}
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--text-sub); }
+.input {
+  height: 44px; padding: 0 14px; width: 100%;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-m);
+  font-size: 16px;
+}
+.error { color: var(--danger); font-size: 13px; }
+
+/* ---- カード：アプリの中の「物」はすべてこの形。見た目はテーマの変数で決まる ---- */
+.paper {
+  position: relative; color: var(--card-text); background: var(--card); border: var(--card-border);
+  border-radius: var(--card-radius); box-shadow: var(--card-shadow);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+a.paper:hover, a.paper:focus-visible, [role='link'].paper:hover, [role='link'].paper:focus-visible, button.paper:hover, button.paper:focus-visible {
+  transform: translateY(-2px); outline: none;
+}
+.paper:focus-visible { box-shadow: var(--card-shadow), 0 0 0 2px var(--accent); }

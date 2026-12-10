@@ -1,0 +1,36 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { decideRedirect } from '@/lib/route-guard'
+
+// 画面を足すときは、ここに1行足す。ログインが必要な画面は meta.requiresAuth: true（メニュー付きの枠に入る）
+const routes: RouteRecordRaw[] = [
+  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
+  { path: '/welcome', name: 'welcome', component: () => import('@/views/OnboardingView.vue') },
+  { path: '/terms', name: 'terms', component: () => import('@/views/TermsView.vue'), meta: { title: '利用規約' } },
+
+  { path: '/', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { requiresAuth: true } },
+  { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { requiresAuth: true, title: 'マイページ' } },
+  // 部品の見本帳（開発中だけ）
+  ...(import.meta.env.DEV ? [{ path: '/ui', name: 'ui', component: () => import('@/views/UiCatalogView.vue') }] : []),
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+export const router = createRouter({ history: createWebHistory(), routes })
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.init()
+  const target = decideRedirect(
+    { signedIn: auth.signedIn, hasProfile: auth.hasProfile },
+    { name: String(to.name ?? ''), requiresAuth: !!to.meta.requiresAuth },
+  )
+  if (target && target !== to.name) {
+    // ログイン・初回設定のあとに、もともと開こうとしていた画面へ戻れるようにする
+    if (target === 'login' || target === 'welcome') {
+      const next = to.name === 'login' || to.name === 'welcome' ? to.query.next : to.fullPath
+      return { name: target, query: typeof next === 'string' && next !== '/' ? { next } : {} }
+    }
+    return { name: target }
+  }
+  return true
+})
