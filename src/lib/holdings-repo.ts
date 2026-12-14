@@ -1,6 +1,8 @@
 // 手持ちの記録の読み書き（Supabase）。どの表も、本人の行しか読み書きできない（RLS）
 import { supabase } from './supabase'
 import { sortSlots, type Charm, type CharmInput } from './charm'
+import type { Want } from './build'
+import type { Loadout, LoadoutDraft } from './loadout'
 
 interface CharmRow {
   id: string
@@ -85,4 +87,62 @@ export async function saveNote(userId: string, monsterId: string, note: MonsterN
     .from('monster_notes')
     .upsert({ user_id: userId, monster_id: monsterId, tags: note.tags, memo: note.memo.trim() }, { onConflict: 'user_id,monster_id' })
   if (error) fail('メモを保存')
+}
+
+// ---------------------------------------------------------------- 装備セット
+interface LoadoutRow {
+  id: string
+  name: string
+  weapon_id: string | null
+  head_id: string | null
+  chest_id: string | null
+  arm_id: string | null
+  waist_id: string | null
+  leg_id: string | null
+  charm_id: string | null
+  skills: Want[]
+  monster_ids: string[]
+  updated_at: string
+}
+const LOADOUT_COLUMNS = 'id, name, weapon_id, head_id, chest_id, arm_id, waist_id, leg_id, charm_id, skills, monster_ids, updated_at'
+
+const toLoadout = (r: LoadoutRow): Loadout => ({
+  id: r.id,
+  name: r.name,
+  weaponId: r.weapon_id,
+  armor: { head: r.head_id, chest: r.chest_id, arm: r.arm_id, waist: r.waist_id, leg: r.leg_id },
+  charmId: r.charm_id,
+  wants: Array.isArray(r.skills) ? r.skills.map((s) => ({ skillId: String(s.skillId), lv: Number(s.lv) })) : [],
+  monsterIds: r.monster_ids ?? [],
+  updatedAt: r.updated_at,
+})
+const toLoadoutRow = (d: LoadoutDraft) => ({
+  name: d.name.trim(),
+  weapon_id: d.weaponId,
+  head_id: d.armor.head,
+  chest_id: d.armor.chest,
+  arm_id: d.armor.arm,
+  waist_id: d.armor.waist,
+  leg_id: d.armor.leg,
+  charm_id: d.charmId,
+  skills: d.wants.map((w) => ({ skillId: w.skillId, lv: w.lv })),
+  monster_ids: d.monsterIds,
+})
+
+export async function fetchLoadouts(): Promise<Loadout[]> {
+  const { data, error } = await supabase.from('loadouts').select(LOADOUT_COLUMNS).order('updated_at', { ascending: false })
+  if (error) fail('装備セットを読み込み')
+  return (data as LoadoutRow[]).map(toLoadout)
+}
+export async function saveLoadout(d: LoadoutDraft): Promise<Loadout> {
+  const q = d.id
+    ? supabase.from('loadouts').update(toLoadoutRow(d)).eq('id', d.id)
+    : supabase.from('loadouts').insert(toLoadoutRow(d))
+  const { data, error } = await q.select(LOADOUT_COLUMNS).single()
+  if (error) fail('装備セットを保存')
+  return toLoadout(data as LoadoutRow)
+}
+export async function deleteLoadout(id: string): Promise<void> {
+  const { error } = await supabase.from('loadouts').delete().eq('id', id)
+  if (error) fail('装備セットを消')
 }

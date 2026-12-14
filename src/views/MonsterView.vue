@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { PageHeader, SectionTitle, UiBadge, UiSegmented, UiTabs } from '@/components/ui'
 import FavoriteButton from '@/components/FavoriteButton.vue'
 import MonsterNote from '@/components/MonsterNote.vue'
+import MonsterLoadouts from '@/components/MonsterLoadouts.vue'
 import { loadItems, loadMonsters, loadQuests, loadSkills } from '@/data/load'
 import {
   CONDITION_LABEL, INFLICT_LABEL, INFLICT_SKILLS, QUEST_CATEGORY_LABEL, RANK_LABEL,
@@ -166,6 +167,8 @@ function back() {
             <UiBadge v-if="breaks.severable" variant="warm">尻尾などを切れる</UiBadge>
           </div>
         </section>
+
+        <MonsterLoadouts :monster-id="monster.id" />
       </template>
 
       <!-- 素材 -->

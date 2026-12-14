@@ -14,7 +14,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/item/:id', name: 'item', component: () => import('@/views/ItemView.vue'), meta: { shell: true } },
   // 手持ち・装備をくむ：記録は Supabase に置くので、ログインが必要
   { path: '/holdings', name: 'holdings', component: () => import('@/views/HoldingsView.vue'), meta: { requiresAuth: true, title: '手持ち' } },
-  { path: '/build', name: 'build', component: () => import('@/views/PlaceholderView.vue'), meta: { requiresAuth: true, title: '装備をくむ' } },
+  { path: '/build', name: 'build', component: () => import('@/views/BuildView.vue'), meta: { requiresAuth: true, title: '装備をくむ' } },
   // 読み取りのお試し（ログインなしで開ける。スマホで https のページから開く）
   { path: '/lab/scan', name: 'scan-lab', component: () => import('@/views/ScanLabView.vue'), meta: { title: '読み取りのお試し' } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { requiresAuth: true, title: 'マイページ' } },

@@ -4,7 +4,15 @@ import { computed, nextTick, ref } from 'vue'
 import { filterSkillOptions, type CharmSkillOption } from '@/lib/charm-skills'
 
 const model = defineModel<string | null>({ required: true })
-const props = defineProps<{ options: CharmSkillOption[]; frequent: string[]; label: string; exclude?: string | null }>()
+const props = defineProps<{
+  options: CharmSkillOption[]
+  frequent: string[]
+  label: string
+  exclude?: string | null
+  frequentLabel?: string
+  /** 見つからない時の文（{q} が打った言葉になる） */
+  notFound?: string
+}>()
 
 const query = ref('')
 const input = ref<HTMLInputElement | null>(null)
@@ -44,11 +52,11 @@ async function change() {
         placeholder="頭の文字を入れる（ひらがなでOK）"
         autocomplete="off"
       />
-      <p v-if="!query && candidates.length" class="hint">よく使うスキル</p>
+      <p v-if="!query && candidates.length" class="hint">{{ frequentLabel ?? 'よく使うスキル' }}</p>
       <div v-if="candidates.length" class="chips">
         <button v-for="o in candidates" :key="o.id" type="button" class="chip" @click="pick(o)">{{ o.name }}</button>
       </div>
-      <p v-else-if="query" class="hint">「{{ query }}」は護石に付くスキルにありません</p>
+      <p v-else-if="query" class="hint">{{ (notFound ?? '「{q}」は護石に付くスキルにありません').replace('{q}', query) }}</p>
     </template>
   </div>
 </template>
