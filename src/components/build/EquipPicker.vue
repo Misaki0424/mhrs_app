@@ -7,6 +7,7 @@ import { ARMOR_PART_LABEL, WEAPON_TYPES, type ArmorPiece, type Rank, type Weapon
 import { slotLabel, type Charm } from '@/lib/charm'
 import { normalizeQuery } from '@/lib/search'
 import type { SlotSource } from '@/lib/build'
+import { applyAugment, type Augment } from '@/lib/gear'
 
 const props = defineProps<{
   kind: SlotSource
@@ -15,6 +16,10 @@ const props = defineProps<{
   skillName: ReadonlyMap<string, string>
   /** 武器の種類（前に選んだもの） */
   weaponType: WeaponType | null
+  /** 持っている防具（傀異錬成の分つき） */
+  ownedArmor: ReadonlyMap<string, Augment>
+  /** 持っている武器（強化前も含む） */
+  ownedWeapons: ReadonlySet<string>
 }>()
 const emit = defineEmits<{ pick: [id: string | null]; close: [] }>()
 
@@ -30,6 +35,16 @@ const rankOptions: { value: Rank; label: string }[] = [
   { value: 'low', label: '下位' },
 ]
 const wtype = ref<WeaponType>(props.weaponType ?? 'GreatSword')
+/** 持っているものだけ出す（持っているものがあれば、はじめからこちら） */
+const onlyOwned = ref(false)
+const ownOptions = [
+  { value: 'owned' as const, label: '持っている' },
+  { value: 'all' as const, label: 'すべて' },
+]
+const ownMode = computed({
+  get: () => (onlyOwned.value ? 'owned' : 'all'),
+  set: (v: 'owned' | 'all') => (onlyOwned.value = v === 'owned'),
+})
 
 const pieces = shallowRef<(ArmorPiece & { rank: Rank })[]>([])
 const weapons = shallowRef<Weapon[]>([])
@@ -42,13 +57,19 @@ onMounted(async () => {
   if (props.kind === 'weapon') {
     weapons.value = await loadWeapons()
     const cur = weapons.value.find((w) => w.id === props.current)
+    const firstOwned = weapons.value.find((w) => props.ownedWeapons.has(w.id))
     if (cur) wtype.value = cur.type
+    else if (firstOwned && !props.weaponType) wtype.value = firstOwned.type
+    onlyOwned.value = props.ownedWeapons.size > 0
   } else if (props.kind !== 'charm') {
     const part = props.kind
     const series = await loadArmor()
-    pieces.value = series.flatMap((s) => s.pieces.filter((p) => p.part === part).map((p) => ({ ...p, rank: s.rank })))
+    pieces.value = series.flatMap((s) =>
+      s.pieces.filter((p) => p.part === part).map((p) => ({ ...applyAugment(p, props.ownedArmor.get(p.id)), rank: s.rank })),
+    )
     const cur = pieces.value.find((p) => p.id === props.current)
     if (cur) rank.value = cur.rank
+    onlyOwned.value = pieces.value.some((p) => props.ownedArmor.has(p.id))
   }
   loading.value = false
   await nextTick()
@@ -71,6 +92,7 @@ interface Row {
   name: string
   sub: string
   slots: string
+  owned: boolean
 }
 const LIMIT = 80
 const rows = computed<Row[]>(() => {
@@ -84,18 +106,31 @@ const rows = computed<Row[]>(() => {
         name: skillsText([{ skillId: c.skill1Id, lv: c.skill1Lv }, ...(c.skill2Id ? [{ skillId: c.skill2Id, lv: c.skill2Lv ?? 0 }] : [])]),
         sub: c.memo,
         slots: slotLabel(c.slots),
+        owned: false,
       }))
   if (props.kind === 'weapon')
     return weapons.value
-      .filter((w) => w.type === wtype.value && (q ? match(w.name) : weaponRank(w) === rank.value))
+      .filter((w) => w.type === wtype.value && (onlyOwned.value ? props.ownedWeapons.has(w.id) && match(w.name) : q ? match(w.name) : weaponRank(w) === rank.value))
       .sort((a, b) => b.rare - a.rare || b.atk - a.atk)
       .slice(0, LIMIT)
-      .map((w) => ({ id: w.id, name: w.name, sub: `攻撃${w.atk}${w.crit ? `・会心${w.crit}%` : ''}・レア${w.rare}`, slots: slotLabel(w.slots) }))
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        sub: `攻撃${w.atk}${w.crit ? `・会心${w.crit}%` : ''}・レア${w.rare}`,
+        slots: slotLabel(w.slots),
+        owned: props.ownedWeapons.has(w.id),
+      }))
   return pieces.value
-    .filter((p) => (q ? match(p.name) || match(skillsText(p.skills)) : p.rank === rank.value))
+    .filter((p) =>
+      onlyOwned.value
+        ? props.ownedArmor.has(p.id) && (match(p.name) || match(skillsText(p.skills)))
+        : q
+          ? match(p.name) || match(skillsText(p.skills))
+          : p.rank === rank.value,
+    )
     .sort((a, b) => b.rare - a.rare || b.def - a.def)
     .slice(0, LIMIT)
-    .map((p) => ({ id: p.id, name: p.name, sub: skillsText(p.skills), slots: slotLabel(p.slots) }))
+    .map((p) => ({ id: p.id, name: p.name, sub: skillsText(p.skills), slots: slotLabel(p.slots), owned: props.ownedArmor.has(p.id) }))
 })
 </script>
 
@@ -118,7 +153,8 @@ const rows = computed<Row[]>(() => {
         <select v-if="kind === 'weapon'" v-model="wtype" class="input" aria-label="武器の種類">
           <option v-for="t in WEAPON_TYPES" :key="t.key" :value="t.key">{{ t.label }}</option>
         </select>
-        <UiSegmented v-if="kind !== 'charm' && !query" v-model="rank" :options="rankOptions" label="ランク" />
+        <UiSegmented v-if="kind !== 'charm'" v-model="ownMode" :options="ownOptions" label="持っているものだけ" />
+        <UiSegmented v-if="kind !== 'charm' && !query && !onlyOwned" v-model="rank" :options="rankOptions" label="ランク" />
       </div>
 
       <div class="list-wrap">
@@ -128,12 +164,15 @@ const rows = computed<Row[]>(() => {
           <p v-if="kind === 'charm' && !charms.length" class="sub">
             護石がまだありません。<RouterLink to="/holdings?tab=charms">手持ち › 護石</RouterLink>から入れてください。
           </p>
-          <p v-else-if="!rows.length" class="sub">見つかりません</p>
+          <p v-else-if="!rows.length" class="sub">
+            <template v-if="onlyOwned">持っているものにありません。「すべて」から選ぶか、<RouterLink :to="`/holdings?tab=${kind === 'weapon' ? 'weapons' : 'armor'}`">手持ち</RouterLink>で入れてください。</template>
+            <template v-else>見つかりません</template>
+          </p>
           <ul class="list">
             <li v-for="r in rows" :key="r.id">
               <button type="button" class="row" :class="{ on: r.id === current }" :aria-pressed="r.id === current" @click="emit('pick', r.id)">
                 <span class="main">
-                  <span class="name">{{ r.name }}</span>
+                  <span class="name">{{ r.name }}<span v-if="r.owned && !onlyOwned" class="own">持ってる</span></span>
                   <span v-if="r.sub" class="detail">{{ r.sub }}</span>
                 </span>
                 <span class="slots" :aria-label="`スロット ${r.slots}`">{{ r.slots }}</span>
@@ -172,4 +211,5 @@ const rows = computed<Row[]>(() => {
 .main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .detail { font-size: 12px; color: var(--card-sub); }
 .slots { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.own { margin-left: 6px; font-size: 11px; font-weight: 400; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--success); color: var(--success); }
 </style>

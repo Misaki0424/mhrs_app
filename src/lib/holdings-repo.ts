@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { sortSlots, type Charm, type CharmInput } from './charm'
 import type { Want } from './build'
 import type { Loadout, LoadoutDraft } from './loadout'
+import type { Augment, Wish, WishKind } from './gear'
 
 interface CharmRow {
   id: string
@@ -145,4 +146,77 @@ export async function saveLoadout(d: LoadoutDraft): Promise<Loadout> {
 export async function deleteLoadout(id: string): Promise<void> {
   const { error } = await supabase.from('loadouts').delete().eq('id', id)
   if (error) fail('装備セットを消')
+}
+
+// ---------------------------------------------------------------- 防具・武器・欲しいもの
+export async function fetchArmor(): Promise<Map<string, Augment>> {
+  const { data, error } = await supabase.from('owned_armor').select('armor_id, augment')
+  if (error) fail('防具を読み込み')
+  return new Map((data as { armor_id: string; augment: Augment | null }[]).map((r) => [r.armor_id, r.augment ?? {}]))
+}
+/** 防具を持っている・錬成を直す（まとめて） */
+export async function saveArmor(userId: string, rows: { armorId: string; augment: Augment }[]): Promise<void> {
+  if (!rows.length) return
+  const { error } = await supabase
+    .from('owned_armor')
+    .upsert(rows.map((r) => ({ user_id: userId, armor_id: r.armorId, augment: r.augment })), { onConflict: 'user_id,armor_id' })
+  if (error) fail('防具を保存')
+}
+export async function deleteArmor(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  const { error } = await supabase.from('owned_armor').delete().in('armor_id', ids)
+  if (error) fail('防具を外')
+}
+
+export async function fetchWeaponMarks(): Promise<Set<string>> {
+  const { data, error } = await supabase.from('owned_weapons').select('weapon_id')
+  if (error) fail('武器を読み込み')
+  return new Set((data as { weapon_id: string }[]).map((r) => r.weapon_id))
+}
+export async function setWeaponMark(userId: string, id: string, on: boolean): Promise<void> {
+  const { error } = on
+    ? await supabase.from('owned_weapons').upsert({ user_id: userId, weapon_id: id }, { onConflict: 'user_id,weapon_id' })
+    : await supabase.from('owned_weapons').delete().eq('weapon_id', id)
+  if (error) fail('武器を保存')
+}
+
+export async function fetchWishes(): Promise<Wish[]> {
+  const { data, error } = await supabase.from('wishlist').select('id, target_kind, target_id, created_at').order('created_at', { ascending: false })
+  if (error) fail('欲しいものを読み込み')
+  return (data as { id: string; target_kind: WishKind; target_id: string; created_at: string }[]).map((r) => ({
+    id: r.id,
+    kind: r.target_kind,
+    targetId: r.target_id,
+    createdAt: r.created_at,
+  }))
+}
+export async function insertWishes(items: { kind: WishKind; targetId: string }[]): Promise<Wish[]> {
+  if (!items.length) return []
+  const { data, error } = await supabase
+    .from('wishlist')
+    .insert(items.map((i) => ({ target_kind: i.kind, target_id: i.targetId })))
+    .select('id, target_kind, target_id, created_at')
+  if (error) fail('欲しいものを保存')
+  return (data as { id: string; target_kind: WishKind; target_id: string; created_at: string }[]).map((r) => ({
+    id: r.id,
+    kind: r.target_kind,
+    targetId: r.target_id,
+    createdAt: r.created_at,
+  }))
+}
+export async function deleteWish(id: string): Promise<void> {
+  const { error } = await supabase.from('wishlist').delete().eq('id', id)
+  if (error) fail('欲しいものを消')
+}
+
+export async function fetchChecked(): Promise<Set<string>> {
+  const { data, error } = await supabase.from('wish_checked_items').select('item_key')
+  if (error) fail('素材のチェックを読み込み')
+  return new Set((data as { item_key: string }[]).map((r) => r.item_key))
+}
+export async function setChecked(userId: string, key: string, on: boolean): Promise<void> {
+  const { error } = on
+    ? await supabase.from('wish_checked_items').upsert({ user_id: userId, item_key: key }, { onConflict: 'user_id,item_key' })
+    : await supabase.from('wish_checked_items').delete().eq('item_key', key)
+  if (error) fail('素材のチェックを保存')
 }

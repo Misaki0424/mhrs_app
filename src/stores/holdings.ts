@@ -1,8 +1,9 @@
-// 手持ち（護石・珠）。画面にはすぐ反映し、保存は裏で行う
+// 手持ち（護石・珠・防具・武器・欲しいもの）。画面にはすぐ反映し、保存は裏で行う
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { useAuthStore } from './auth'
 import type { Charm, CharmInput } from '@/lib/charm'
+import type { Augment, Wish, WishKind } from '@/lib/gear'
 import * as repo from '@/lib/holdings-repo'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
@@ -14,6 +15,12 @@ export const useHoldingsStore = defineStore('holdings', () => {
   const loaded = ref(false)
   const loadError = ref('')
   const decoSave = ref<SaveState>('idle')
+  const armor = ref(new Map<string, Augment>())
+  const weaponMarks = ref(new Set<string>())
+  const wishes = ref<Wish[]>([])
+  const checked = ref(new Set<string>())
+  /** 防具・武器・欲しいものの保存に失敗した時の知らせ */
+  const actionError = ref('')
   let loading: Promise<void> | null = null
 
   // ログアウト・別の人でログインした時は、前の人の記録を消す
@@ -22,6 +29,10 @@ export const useHoldingsStore = defineStore('holdings', () => {
     () => {
       charms.value = []
       decos.value = new Map()
+      armor.value = new Map()
+      weaponMarks.value = new Set()
+      wishes.value = []
+      checked.value = new Set()
       loaded.value = false
       loading = null
     },
@@ -32,9 +43,20 @@ export const useHoldingsStore = defineStore('holdings', () => {
     loading ??= (async () => {
       loadError.value = ''
       try {
-        const [c, d] = await Promise.all([repo.fetchCharms(), repo.fetchDecorations()])
+        const [c, d, a, w, wi, ch] = await Promise.all([
+          repo.fetchCharms(),
+          repo.fetchDecorations(),
+          repo.fetchArmor(),
+          repo.fetchWeaponMarks(),
+          repo.fetchWishes(),
+          repo.fetchChecked(),
+        ])
         charms.value = c
         decos.value = d
+        armor.value = a
+        weaponMarks.value = w
+        wishes.value = wi
+        checked.value = ch
         loaded.value = true
       } catch (e) {
         loadError.value = e instanceof Error ? e.message : '読み込めませんでした'
@@ -90,5 +112,102 @@ export const useHoldingsStore = defineStore('holdings', () => {
     }
   }
 
-  return { charms, decos, loaded, loadError, decoSave, load, addCharm, editCharm, removeCharm, setDeco, setManyDecos, flushDecos }
+  // 防具・武器・欲しいもの：画面はすぐ変え、保存に失敗したら元に戻して知らせる
+  async function optimistic(apply: () => () => void, save: (uid: string) => Promise<void>) {
+    const uid = auth.session?.user.id
+    if (!uid) return
+    actionError.value = ''
+    const undo = apply()
+    try {
+      await save(uid)
+    } catch (e) {
+      undo()
+      actionError.value = e instanceof Error ? e.message : '保存できませんでした'
+    }
+  }
+
+  /** 防具を「持っている」にする・外す（まとめて） */
+  function setArmorOwned(ids: string[], on: boolean) {
+    const targets = ids.filter((id) => armor.value.has(id) !== on)
+    if (!targets.length) return Promise.resolve()
+    return optimistic(
+      () => {
+        const before = armor.value
+        const next = new Map(before)
+        for (const id of targets) on ? next.set(id, {}) : next.delete(id)
+        armor.value = next
+        return () => (armor.value = before)
+      },
+      (uid) => (on ? repo.saveArmor(uid, targets.map((armorId) => ({ armorId, augment: {} }))) : repo.deleteArmor(targets)),
+    )
+  }
+  function setAugment(id: string, augment: Augment) {
+    return optimistic(
+      () => {
+        const before = armor.value
+        armor.value = new Map(before).set(id, augment)
+        return () => (armor.value = before)
+      },
+      (uid) => repo.saveArmor(uid, [{ armorId: id, augment }]),
+    )
+  }
+  /** 武器の「ここまで持ってる」 */
+  function toggleWeapon(id: string) {
+    const on = !weaponMarks.value.has(id)
+    return optimistic(
+      () => {
+        const before = weaponMarks.value
+        const next = new Set(before)
+        on ? next.add(id) : next.delete(id)
+        weaponMarks.value = next
+        return () => (weaponMarks.value = before)
+      },
+      (uid) => repo.setWeaponMark(uid, id, on),
+    )
+  }
+  async function addWishes(items: { kind: WishKind; targetId: string }[]) {
+    const fresh = items.filter((i) => !wishes.value.some((w) => w.kind === i.kind && w.targetId === i.targetId))
+    if (!fresh.length) return
+    actionError.value = ''
+    try {
+      const saved = await repo.insertWishes(fresh)
+      wishes.value = [...saved, ...wishes.value]
+    } catch (e) {
+      actionError.value = e instanceof Error ? e.message : '保存できませんでした'
+    }
+  }
+  function removeWish(id: string) {
+    return optimistic(
+      () => {
+        const before = wishes.value
+        wishes.value = before.filter((w) => w.id !== id)
+        return () => (wishes.value = before)
+      },
+      () => repo.deleteWish(id),
+    )
+  }
+  const wishOf = (kind: WishKind, targetId: string) => wishes.value.find((w) => w.kind === kind && w.targetId === targetId) ?? null
+  function toggleWish(kind: WishKind, targetId: string) {
+    const w = wishOf(kind, targetId)
+    return w ? removeWish(w.id) : addWishes([{ kind, targetId }])
+  }
+  function toggleChecked(key: string) {
+    const on = !checked.value.has(key)
+    return optimistic(
+      () => {
+        const before = checked.value
+        const next = new Set(before)
+        on ? next.add(key) : next.delete(key)
+        checked.value = next
+        return () => (checked.value = before)
+      },
+      (uid) => repo.setChecked(uid, key, on),
+    )
+  }
+
+  return {
+    charms, decos, armor, weaponMarks, wishes, checked, loaded, loadError, decoSave, actionError,
+    load, addCharm, editCharm, removeCharm, setDeco, setManyDecos, flushDecos,
+    setArmorOwned, setAugment, toggleWeapon, addWishes, removeWish, wishOf, toggleWish, toggleChecked,
+  }
 })

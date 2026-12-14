@@ -1,19 +1,23 @@
 <script setup lang="ts">
-// 手持ち：護石・珠（防具・武器・欲しいものは、このあと足す）
+// 手持ち：護石・珠・防具・武器・欲しいもの
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PageHeader, UiButton, UiTabs } from '@/components/ui'
 import AccountButton from '@/components/AccountButton.vue'
 import CharmsPanel from '@/components/holdings/CharmsPanel.vue'
 import DecosPanel from '@/components/holdings/DecosPanel.vue'
+import ArmorPanel from '@/components/gear/ArmorPanel.vue'
+import WeaponsPanel from '@/components/gear/WeaponsPanel.vue'
+import WishPanel from '@/components/gear/WishPanel.vue'
 import { useHoldingsStore } from '@/stores/holdings'
 
 const store = useHoldingsStore()
 const route = useRoute()
 const router = useRouter()
 
-type Tab = 'charms' | 'decos'
-const tab = ref<Tab>(route.query.tab === 'decos' ? 'decos' : 'charms')
+type Tab = 'charms' | 'decos' | 'armor' | 'weapons' | 'wish'
+const TABS: Tab[] = ['charms', 'decos', 'armor', 'weapons', 'wish']
+const tab = ref<Tab>(TABS.find((t) => t === route.query.tab) ?? 'charms')
 const setTab = (t: Tab) => {
   tab.value = t
   void router.replace({ query: { tab: t } })
@@ -21,6 +25,9 @@ const setTab = (t: Tab) => {
 const tabOptions = computed(() => [
   { value: 'charms' as Tab, label: '護石', count: store.charms.length },
   { value: 'decos' as Tab, label: '珠', count: [...store.decos.values()].filter((n) => n > 0).length },
+  { value: 'armor' as Tab, label: '防具', count: store.armor.size },
+  { value: 'weapons' as Tab, label: '武器', count: store.weaponMarks.size },
+  { value: 'wish' as Tab, label: '欲しい', count: store.wishes.length },
 ])
 
 onMounted(() => void store.load())
@@ -37,7 +44,10 @@ onMounted(() => void store.load())
     <p v-else-if="!store.loaded" class="sub" role="status">読み込み中…</p>
     <template v-else>
       <CharmsPanel v-if="tab === 'charms'" />
-      <DecosPanel v-else />
+      <DecosPanel v-else-if="tab === 'decos'" />
+      <ArmorPanel v-else-if="tab === 'armor'" />
+      <WeaponsPanel v-else-if="tab === 'weapons'" />
+      <WishPanel v-else />
     </template>
   </main>
 </template>

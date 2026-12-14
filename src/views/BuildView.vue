@@ -10,12 +10,13 @@ import EquipPicker from '@/components/build/EquipPicker.vue'
 import { useHoldingsStore } from '@/stores/holdings'
 import { useLoadoutsStore } from '@/stores/loadouts'
 import { loadArmor, loadDecorations, loadMonsters, loadSearchIndex, loadSkills, loadWeapons } from '@/data/load'
-import { ARMOR_PARTS, ARMOR_PART_LABEL, WEAPON_TYPES, type ArmorPart, type ArmorPiece, type Decoration, type Monster, type Skill, type Weapon } from '@/data/types'
+import { ARMOR_PARTS, ARMOR_PART_LABEL, WEAPON_TYPES, type ArmorPart, type ArmorPiece, type Decoration, type Monster, type SearchRow, type Skill, type Weapon } from '@/data/types'
 import { advise, solve, sumSkills, type SlotSource } from '@/lib/build'
+import { applyAugment, ownedWeaponIds } from '@/lib/gear'
 import { collectSlots, draftProblems, equipmentSkills, MAX_MONSTERS, MAX_WANTS, moveWant, sameDraft, suggestName } from '@/lib/loadout'
 import { slotLabel } from '@/lib/charm'
 import { normalizeQuery } from '@/lib/search'
-import type { CharmSkillOption } from '@/lib/charm-skills'
+import { allSkillOptions, type CharmSkillOption } from '@/lib/charm-skills'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,7 +30,7 @@ const decorations = shallowRef<Decoration[]>([])
 const armorById = shallowRef(new Map<string, ArmorPiece>())
 const weaponById = shallowRef(new Map<string, Weapon>())
 const monsters = shallowRef<Monster[]>([])
-const readings = shallowRef(new Map<string, string>())
+const searchIndex = shallowRef<SearchRow[]>([])
 const ready = ref(false)
 
 async function ensureWeapons() {
@@ -46,7 +47,7 @@ onMounted(async () => {
   skills.value = s
   decorations.value = d
   armorById.value = new Map(a.flatMap((x) => x.pieces.map((p) => [p.id, p] as const)))
-  readings.value = new Map(index.filter((r) => r[0] === 'skill').map((r) => [r[1], r[3]]))
+  searchIndex.value = index
   applyQuery()
   await Promise.all([draft.value.weaponId ? ensureWeapons() : null, draft.value.monsterIds.length ? ensureMonsters() : null])
   ready.value = true
@@ -72,9 +73,17 @@ const decoById = computed(() => new Map(decorations.value.map((d) => [d.id, d]))
 const monsterName = computed(() => new Map(monsters.value.map((m) => [m.id, m.name])))
 
 // ── 選んでいる装備 ──
+const ownedWeapons = computed(() => ownedWeaponIds(holdings.weaponMarks, weaponById.value))
 const weapon = computed(() => (draft.value.weaponId ? weaponById.value.get(draft.value.weaponId) ?? null : null))
 const armor = computed(() =>
-  Object.fromEntries(ARMOR_PARTS.map((p) => [p, draft.value.armor[p] ? armorById.value.get(draft.value.armor[p]!) ?? null : null])) as Record<
+  Object.fromEntries(
+    ARMOR_PARTS.map((p) => {
+      const id = draft.value.armor[p]
+      const piece = id ? armorById.value.get(id) : undefined
+      // 傀異錬成した防具は、錬成後のスロット・スキルで計算する
+      return [p, piece ? applyAugment(piece, holdings.armor.get(piece.id)) : null]
+    }),
+  ) as Record<
     ArmorPart,
     ArmorPiece | null
   >,
@@ -161,11 +170,8 @@ const pickerCurrent = computed(() => {
 })
 
 // ── 欲しいスキル ──
-const skillOptions = computed<CharmSkillOption[]>(() =>
-  skills.value
-    .filter((s) => s.maxLevel > 0)
-    .map((s) => ({ id: s.id, name: s.name, maxLevel: s.maxLevel, key: normalizeQuery(s.name), reading: normalizeQuery(readings.value.get(s.id) ?? '') })),
-)
+const skillOptions = computed<CharmSkillOption[]>(() => allSkillOptions(skills.value, searchIndex.value))
+
 const POPULAR = ['攻撃', '見切り', '弱点特効', '超会心', '挑戦者', '力の解放', '渾身', '匠', '業物', '回避性能', '体術', '耳栓', '風圧耐性', '耐震', '集中', '属性やられ耐性']
 const suggestions = computed(() => {
   const have = new Set(draft.value.wants.map((w) => w.skillId))
@@ -433,6 +439,8 @@ const retry = () => Promise.all([holdings.load(), store.load()])
       :kind="picking"
       :current="pickerCurrent"
       :charms="holdings.charms"
+      :owned-armor="holdings.armor"
+      :owned-weapons="ownedWeapons"
       :skill-name="skillName"
       :weapon-type="weapon?.type ?? null"
       @pick="onPick"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 手持ちの珠：スロット Lv ごとの一覧で ＋／－。「全部を上限にする」から、持っていない珠だけ減らしてもよい
+import WishButton from '@/components/gear/WishButton.vue'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { SectionTitle, UiButton, UiSegmented } from '@/components/ui'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -94,6 +95,7 @@ const SAVE_LABEL = { idle: '', saving: '保存中…', saved: '保存しまし�
             />
             <button type="button" :aria-label="`${d.name}を1つ増やす`" @click="store.setDeco(d.id, countOf(d) + 1)">＋</button>
           </span>
+          <WishButton kind="deco" :target-id="d.id" :name="d.name" />
         </li>
       </ul>
     </section>

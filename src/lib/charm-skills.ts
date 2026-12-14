@@ -50,3 +50,11 @@ export function filterSkillOptions(options: CharmSkillOption[], query: string, l
     .slice(0, limit)
     .map((x) => x.o)
 }
+
+/** すべてのスキルの候補（装備をくむ・傀異錬成で使う）。maxLevel はスキルの最大 Lv */
+export function allSkillOptions(skills: Skill[], index: SearchRow[]): CharmSkillOption[] {
+  const reading = new Map(index.filter((r) => r[0] === 'skill').map((r) => [r[1], r[3]]))
+  return skills
+    .filter((s) => s.maxLevel > 0)
+    .map((s) => ({ id: s.id, name: s.name, maxLevel: s.maxLevel, key: normalizeQuery(s.name), reading: normalizeQuery(reading.get(s.id) ?? '') }))
+}

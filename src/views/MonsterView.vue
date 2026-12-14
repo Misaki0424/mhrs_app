@@ -6,6 +6,7 @@ import { PageHeader, SectionTitle, UiBadge, UiSegmented, UiTabs } from '@/compon
 import FavoriteButton from '@/components/FavoriteButton.vue'
 import MonsterNote from '@/components/MonsterNote.vue'
 import MonsterLoadouts from '@/components/MonsterLoadouts.vue'
+import MonsterWeapons from '@/components/MonsterWeapons.vue'
 import { loadItems, loadMonsters, loadQuests, loadSkills } from '@/data/load'
 import {
   CONDITION_LABEL, INFLICT_LABEL, INFLICT_SKILLS, QUEST_CATEGORY_LABEL, RANK_LABEL,
@@ -168,6 +169,7 @@ function back() {
           </div>
         </section>
 
+        <MonsterWeapons :monster="monster" />
         <MonsterLoadouts :monster-id="monster.id" />
       </template>
 
