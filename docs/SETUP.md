@@ -86,6 +86,7 @@ npx supabase login
 npx supabase link --project-ref <ProjectURLの https:// と .supabase.co の間の文字列>
 
 # 表・見える範囲のルール・関数を作る
+# （migrations に新しいファイルが増えたら、そのたびにもう一度これを流す）
 npx supabase db push
 
 # 秘密の値を登録する（⚠️ 値はターミナルでだけ入力する）

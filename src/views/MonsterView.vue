@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PageHeader, SectionTitle, UiBadge, UiSegmented, UiTabs } from '@/components/ui'
 import FavoriteButton from '@/components/FavoriteButton.vue'
+import MonsterNote from '@/components/MonsterNote.vue'
 import { loadItems, loadMonsters, loadQuests, loadSkills } from '@/data/load'
 import {
   CONDITION_LABEL, INFLICT_LABEL, INFLICT_SKILLS, QUEST_CATEGORY_LABEL, RANK_LABEL,
@@ -44,13 +45,14 @@ watch(
   { immediate: true },
 )
 
-type Tab = 'counter' | 'materials' | 'quests'
+type Tab = 'counter' | 'materials' | 'quests' | 'memo'
 const tab = ref<Tab>('counter')
 const tabOptions = computed(() =>
   [
     ...(monster.value?.large ? [{ value: 'counter' as Tab, label: '対策' }] : []),
     { value: 'materials' as Tab, label: '素材' },
     { value: 'quests' as Tab, label: 'クエスト', count: monsterQuests.value.length },
+    { value: 'memo' as Tab, label: 'メモ' },
   ],
 )
 
@@ -193,6 +195,9 @@ function back() {
           </ul>
         </section>
       </template>
+
+      <!-- メモ -->
+      <MonsterNote v-else-if="tab === 'memo'" :monster-id="monster.id" />
 
       <!-- クエスト -->
       <template v-else>

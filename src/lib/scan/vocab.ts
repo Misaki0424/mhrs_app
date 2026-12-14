@@ -5,24 +5,14 @@ import alchemyJson from '../../data/generated/alchemy.json'
 import itemsJson from '../../data/generated/items.json'
 import type { Decoration, Item, Skill, SkillAlchemy } from '../../data/types'
 import { vocab } from './text'
+import { charmMaxLevel } from '../charm-skills'
+
+export { charmMaxLevel }
 
 const skills = skillsJson as Skill[]
 const decos = decosJson as Decoration[]
 const alchemy = alchemyJson as SkillAlchemy[]
 const items = itemsJson as Item[]
-
-/** 護石にそのスキルが付くときの最大Lv（錬金のどれかで出る、いちばん高いLv） */
-export function charmMaxLevel(a: SkillAlchemy): number {
-  let max = 0
-  for (const p of a.patterns) {
-    for (const rates of [p.skill1, p.skill2]) {
-      rates.forEach((r, i) => {
-        if (r > 0) max = Math.max(max, i + 1)
-      })
-    }
-  }
-  return max
-}
 
 /** 護石に付くスキルだけ（錬金の表にないスキルは候補に入れない） */
 export function charmSkillVocab() {
