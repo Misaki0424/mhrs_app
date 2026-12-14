@@ -1,13 +1,30 @@
 <script setup lang="ts">
 // ログイン後の画面の枠：PCは左にメニュー、スマホは下にメニュー
 // 画面を足したら items に1行足す（アイコンは 24x24・線の太さ2 の SVG パス）
+// マイページはメニューに出さず、各画面の右上（AccountButton）から開く
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 
 const items = [
-  { to: '/', label: 'ホーム', icon: '<path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-6h4v6" />', match: (p: string) => p === '/' },
-  { to: '/mypage', label: 'マイページ', icon: '<circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" />', match: (p: string) => p.startsWith('/mypage') },
+  {
+    to: '/',
+    label: 'さがす',
+    icon: '<circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />',
+    match: (p: string) => p === '/' || p.startsWith('/monster') || p.startsWith('/item'),
+  },
+  {
+    to: '/holdings',
+    label: '手持ち',
+    icon: '<rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M3 12h18" />',
+    match: (p: string) => p.startsWith('/holdings'),
+  },
+  {
+    to: '/build',
+    label: '装備をくむ',
+    icon: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="M9 12l2 2 4-4" />',
+    match: (p: string) => p.startsWith('/build'),
+  },
 ]
 </script>
 

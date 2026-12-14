@@ -5,11 +5,16 @@
 
 import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { createRequire } from 'node:module'
 import { guidMap, ja, nameMap, pad, pick, tagged, type Raw } from './mhrice-raw.ts'
 import type {
   AnomalyReward, ArmorPart, ArmorPiece, ArmorSeries, Condition, ConditionKey, DataMeta, Decoration,
   ElementType, GatheringMap, GatheringPoint, Hitzone, Item, Material, Monster, Quest, QuestCategory,
   RampageDecoration, RampageSkill, Rank, RewardEntry, RewardTable, Skill, SkillAlchemy, AlchemyPattern, Weapon, WeaponType,
+  AttackElement,
+  InflictKind,
+  SearchKind,
+  SearchRow,
 } from '../../src/data/types.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
@@ -391,6 +396,40 @@ function anomaly(m: Raw): AnomalyReward[] {
   })
 }
 
+// 攻撃データから、してくる状態異常と属性を数える
+const DEBUFF_KIND: Record<string, InflictKind> = {
+  Fire: 'fire', Water: 'water', Thunder: 'thunder', Ice: 'ice', Dragon: 'dragon',
+  Poison: 'poison', NoxiousPoison: 'noxious', Paralyze: 'paralyze', ParalyzeShort: 'paralyze', Sleep: 'sleep',
+  Bleeding: 'bleed', Bomb: 'blast', OniBomb: 'hellfire', Virus: 'frenzy',
+  BubbleS: 'bubble', BubbleL: 'bubble', BubbleRedS: 'bubble', DefenceDown: 'defdown', ResistanceDown: 'resdown',
+}
+const ATTACK_ELEMENT: Record<string, AttackElement> = {
+  Fire: 'fire', Water: 'water', Thunder: 'thunder', Ice: 'ice', Dragon: 'dragon',
+}
+function countSorted<K extends string>(keys: (K | undefined)[]): { key: K; count: number }[] {
+  const c = new Map<K, number>()
+  for (const k of keys) if (k) c.set(k, (c.get(k) ?? 0) + 1)
+  return [...c].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count)
+}
+function attacks(m: Raw) {
+  const cols = ((m.atk_colliders ?? []) as Raw[]).map((c) => c.data as Raw)
+  const debuffs = cols.flatMap((x) => [x.base_debuff_type, x.base_debuff_type2, x.base_debuff_type3].map((t) => DEBUFF_KIND[t as string]))
+  for (const x of cols)
+    for (const t of [x.base_debuff_type, x.base_debuff_type2, x.base_debuff_type3])
+      // Stink・RedS は何の状態異常か確かめられていないので、出さない
+      if (t !== 'None' && t !== 'Stink' && t !== 'RedS' && !DEBUFF_KIND[t as string]) warnOnce(`知らない状態異常 ${t}`)
+  return {
+    inflicts: countSorted(debuffs).map(({ key, count }) => ({ kind: key, count })),
+    attackElements: countSorted(cols.map((x) => ATTACK_ELEMENT[x.base_attack_element as string])).map(({ key, count }) => ({ element: key, count })),
+  }
+}
+const warned = new Set<string>()
+function warnOnce(msg: string) {
+  if (warned.has(msg)) return
+  warned.add(msg)
+  warn(msg)
+}
+
 const monsters: Monster[] = []
 const seenMonsters = new Set<string>()
 for (const [list, large] of [[d.monsters, true], [d.small_monsters, false]] as [Raw[], boolean][]) {
@@ -417,6 +456,7 @@ for (const [list, large] of [[d.monsters, true], [d.small_monsters, false]] as [
       conditions: large ? conditions(m) : {},
       rewards,
       anomaly: anomaly(m),
+      ...(large ? attacks(m) : { inflicts: [], attackElements: [] }),
     })
   }
 }
@@ -643,6 +683,28 @@ for (const a of d.alchemy_pl_skill.param) {
   })
 }
 
+// ---------------------------------------------------------------- 検索用の名前の一覧
+// 漢字の名前でも、ひらがなで探せるように読み仮名を付ける（kuromoji の辞書。読みは完璧ではないので、名前そのものでも探す）
+async function searchIndex(): Promise<SearchRow[]> {
+  const kuromoji = createRequire(import.meta.url)('kuromoji') as typeof import('kuromoji')
+  const tokenizer = await new Promise<import('kuromoji').Tokenizer<import('kuromoji').IpadicFeatures>>((ok, ng) =>
+    kuromoji.builder({ dicPath: join(ROOT, 'node_modules/kuromoji/dict') }).build((e, t) => (e ? ng(e) : ok(t))),
+  )
+  const reading = (name: string) =>
+    /[\u4e00-\u9fff]/.test(name) ? tokenizer.tokenize(name).map((t) => (t.reading && t.reading !== '*' ? t.reading : t.surface_form)).join('') : ''
+  const rows: SearchRow[] = []
+  const add = (kind: SearchKind, id: string, name: string) => rows.push([kind, id, name, reading(name)])
+  monsters.forEach((m) => add('monster', m.id, m.name))
+  itemList.forEach((i) => add('item', i.id, i.name))
+  skills.forEach((x) => add('skill', x.id, x.name))
+  decorations.forEach((x) => add('deco', x.id, x.name))
+  armor.forEach((x) => add('armor', String(x.id), x.name))
+  weapons.forEach((x) => add('weapon', x.id, x.name))
+  quests.forEach((q) => add('quest', String(q.no), q.name))
+  gathering.forEach((g) => add('map', String(g.mapId), g.name))
+  return rows
+}
+
 // ---------------------------------------------------------------- 書き出し
 // 使われているアイテムだけ残す（報酬・素材・珠など）
 const used = new Set<string>()
@@ -690,6 +752,7 @@ write('rampage-decorations.json', rampageDecorations)
 write('gathering.json', gathering)
 write('quests.json', quests)
 write('alchemy.json', [...alchemyBySkill.values()])
+write('search-index.json', await searchIndex())
 writeFileSync(join(ROOT, '.cache', 'build-log.txt'), log.join('\n'))
 console.log(`アイテム ${itemList.length}・スキル ${skills.size}・装飾品 ${decorations.length}・防具シリーズ ${armor.length}・モンスター ${monsters.length}`)
 console.log(`武器 ${weapons.length}・百竜スキル ${rampageSkills.size}・百竜装飾品 ${rampageDecorations.length}・採取マップ ${gathering.length}・クエスト ${quests.length}・錬金のスキル ${alchemyBySkill.size}`)

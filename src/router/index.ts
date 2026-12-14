@@ -8,7 +8,13 @@ const routes: RouteRecordRaw[] = [
   { path: '/welcome', name: 'welcome', component: () => import('@/views/OnboardingView.vue') },
   { path: '/terms', name: 'terms', component: () => import('@/views/TermsView.vue'), meta: { title: '利用規約' } },
 
-  { path: '/', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { requiresAuth: true } },
+  // さがす：ログインなしでも使える（meta.shell でメニュー付きの枠に入る）
+  { path: '/', name: 'home', component: () => import('@/views/SearchView.vue'), meta: { shell: true, title: 'さがす' } },
+  { path: '/monster/:id', name: 'monster', component: () => import('@/views/MonsterView.vue'), meta: { shell: true } },
+  { path: '/item/:id', name: 'item', component: () => import('@/views/ItemView.vue'), meta: { shell: true } },
+  // 手持ち・装備をくむ：記録は Supabase に置くので、ログインが必要
+  { path: '/holdings', name: 'holdings', component: () => import('@/views/PlaceholderView.vue'), meta: { requiresAuth: true, title: '手持ち' } },
+  { path: '/build', name: 'build', component: () => import('@/views/PlaceholderView.vue'), meta: { requiresAuth: true, title: '装備をくむ' } },
   // 読み取りのお試し（ログインなしで開ける。スマホで https のページから開く）
   { path: '/lab/scan', name: 'scan-lab', component: () => import('@/views/ScanLabView.vue'), meta: { title: '読み取りのお試し' } },
   { path: '/mypage', name: 'mypage', component: () => import('@/views/MyPageView.vue'), meta: { requiresAuth: true, title: 'マイページ' } },

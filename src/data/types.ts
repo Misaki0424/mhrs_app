@@ -134,7 +134,34 @@ export interface Monster {
   conditions: Partial<Record<ConditionKey, Condition>>
   rewards: Partial<Record<Rank, RewardTable[]>>
   anomaly: AnomalyReward[]
+  /** 攻撃でしてくる状態異常（攻撃データの数が多い順）。count はおおよその多さの目安 */
+  inflicts: { kind: InflictKind; count: number }[]
+  /** 属性のある攻撃（数が多い順） */
+  attackElements: { element: AttackElement; count: number }[]
 }
+
+/** モンスターの攻撃の属性 */
+export type AttackElement = 'fire' | 'water' | 'thunder' | 'ice' | 'dragon'
+
+/** モンスターがしてくる状態異常 */
+export type InflictKind =
+  | 'fire' | 'water' | 'thunder' | 'ice' | 'dragon'
+  | 'poison' | 'noxious' | 'paralyze' | 'sleep' | 'bleed' | 'blast' | 'hellfire' | 'frenzy' | 'bubble' | 'defdown' | 'resdown'
+export const INFLICT_LABEL: Record<InflictKind, string> = {
+  fire: '火やられ', water: '水やられ', thunder: '雷やられ', ice: '氷やられ', dragon: '龍やられ',
+  poison: '毒', noxious: '猛毒', paralyze: '麻痺', sleep: '睡眠', bleed: '出血', blast: '爆破やられ',
+  hellfire: '鬼火やられ', frenzy: '狂竜ウイルス', bubble: '泡やられ', defdown: '防御力ダウン', resdown: '耐性ダウン',
+}
+/** その状態異常に合う耐性スキル（ないものは空） */
+export const INFLICT_SKILLS: Record<InflictKind, string[]> = {
+  fire: ['s71', 's66'], water: ['s71', 's67'], thunder: ['s71', 's69'], ice: ['s71', 's68'], dragon: ['s71', 's70'],
+  poison: ['s72'], noxious: ['s72'], paralyze: ['s73'], sleep: ['s74'], bleed: [], blast: ['s77'],
+  hellfire: [], frenzy: [], bubble: [], defdown: [], resdown: [],
+}
+
+/** 検索用の名前の一覧（search-index.json）の1行：[種類, ID, 名前, 読み（カタカナ）] */
+export type SearchKind = 'monster' | 'item' | 'skill' | 'deco' | 'armor' | 'weapon' | 'quest' | 'map'
+export type SearchRow = [kind: SearchKind, id: string, name: string, reading: string]
 
 // ---------------------------------------------------------------- 武器
 export type WeaponType =

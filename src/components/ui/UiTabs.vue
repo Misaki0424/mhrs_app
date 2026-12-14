@@ -19,9 +19,11 @@ defineProps<{ options: { value: T; label: string; count?: number }[]; label: str
 </template>
 
 <style scoped>
-.ui-tabs { height: 44px; display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--border); }
+/* 入りきらない時は横に送れる（文字は折り返さない） */
+.ui-tabs { height: 44px; flex-shrink: 0; display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ui-tabs::-webkit-scrollbar { display: none; }
 .ui-tabs button {
-  height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; background: transparent;
+  height: 40px; padding: 0 12px; flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; background: transparent;
   color: var(--text-sub); border: none; border-bottom: 2px solid transparent; font-size: 13px; cursor: pointer;
 }
 .ui-tabs button:hover { color: var(--text); }
