@@ -8,6 +8,7 @@ import '@fontsource/noto-sans-jp/japanese-700.css'
 import '@fontsource/noto-sans-jp/latin-400.css'
 import '@fontsource/noto-sans-jp/latin-700.css'
 import './style.css'
+import './detail.css'
 
 
 createApp(App).use(createPinia()).use(router).mount('#app')

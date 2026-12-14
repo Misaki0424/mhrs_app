@@ -79,7 +79,7 @@ const SAVE_LABEL = { idle: '', saving: '保存中…', saved: '保存しまし�
       <ul class="list">
         <li v-for="d in g.list" :key="d.id" class="row" :class="{ owned: countOf(d) > 0 }">
           <span class="name">
-            <span>{{ d.name }}</span>
+            <RouterLink :to="`/deco/${d.id}`" class="deco-link">{{ d.name }}</RouterLink>
             <span class="skill">{{ skills.get(d.skillId)?.name }} Lv{{ d.skillLv }}・上限の目安 {{ capOf(d) }}</span>
           </span>
           <span class="stepper">
@@ -138,4 +138,5 @@ const SAVE_LABEL = { idle: '', saving: '保存中…', saved: '保存しまし�
   width: 52px; height: 40px; text-align: center; font-size: 16px; font-weight: 700;
   border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-2); color: var(--text);
 }
+.deco-link { color: inherit; }
 </style>

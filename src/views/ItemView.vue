@@ -22,6 +22,9 @@ const fromAnomaly = shallowRef<AnomalySource[]>([])
 const fromGathering = shallowRef<GatheringSource[]>([])
 const fromQuests = shallowRef<QuestSource[]>([])
 const uses = shallowRef<ItemUse[]>([])
+/** 防具の部位 → シリーズ（防具のページはシリーズごと） */
+const seriesOf = shallowRef(new Map<string, number>())
+const useLink = (u: ItemUse) => (u.kind === 'armor' ? `/armor/${seriesOf.value.get(u.id) ?? ''}` : `/${u.kind}/${u.id}`)
 
 watch(
   () => route.params.id,
@@ -39,6 +42,7 @@ watch(
     fromGathering.value = gatheringSources(it.id, gathering)
     fromQuests.value = questSources(it.id, quests)
     uses.value = itemUses(it, { decorations, armor, weapons })
+    seriesOf.value = new Map(armor.flatMap((sr) => sr.pieces.map((p) => [p.id, sr.id] as const)))
     showAllQuests.value = false
     showAllUses.value = false
   },
@@ -76,9 +80,9 @@ const anomalyBands = computed(() => {
 })
 /** 採取：マップごとに、採れるランクを並べる */
 const gatheringGroups = computed(() => {
-  const map = new Map<string, { name: string; ranks: { rank: Rank; points: number }[] }>()
+  const map = new Map<string, { name: string; mapId: number; ranks: { rank: Rank; points: number }[] }>()
   for (const s of fromGathering.value) {
-    const g = map.get(s.mapName) ?? { name: s.mapName, ranks: [] }
+    const g = map.get(s.mapName) ?? { name: s.mapName, mapId: s.mapId, ranks: [] }
     g.ranks.push({ rank: s.rank, points: s.points })
     map.set(s.mapName, g)
   }
@@ -157,9 +161,11 @@ function back() {
       <section v-if="gatheringGroups.length" class="group">
         <SectionTitle tag="h3"><template #title>採取</template></SectionTitle>
         <ul class="list">
-          <li v-for="g in gatheringGroups" :key="g.name" class="line">
-            <span class="name">{{ g.name }}</span>
-            <UiBadge v-for="r in g.ranks" :key="r.rank" variant="info">{{ RANK_LABEL[r.rank] }}・{{ r.points }}か所</UiBadge>
+          <li v-for="g in gatheringGroups" :key="g.name">
+            <RouterLink :to="`/map/${g.mapId}`" class="line link">
+              <span class="name">{{ g.name }}</span>
+              <UiBadge v-for="r in g.ranks" :key="r.rank" variant="info">{{ RANK_LABEL[r.rank] }}・{{ r.points }}か所</UiBadge>
+            </RouterLink>
           </li>
         </ul>
       </section>
@@ -172,10 +178,12 @@ function back() {
           </UiButton>
         </SectionTitle>
         <ul class="list">
-          <li v-for="(q, i) in shownQuests" :key="i" class="line">
-            <span class="name">{{ q.questName }}</span>
-            <span class="detail">{{ q.label }}</span>
-            <span class="num">{{ q.prob }}%</span>
+          <li v-for="(q, i) in shownQuests" :key="i">
+            <RouterLink :to="`/quest/${q.questNo}`" class="line link">
+              <span class="name">{{ q.questName }}</span>
+              <span class="detail">{{ q.label }}</span>
+              <span class="num">{{ q.prob }}%</span>
+            </RouterLink>
           </li>
         </ul>
       </section>
@@ -191,9 +199,11 @@ function back() {
         <div v-for="g in useGroups" :key="g.kind" class="group">
           <SectionTitle tag="h3"><template #title>{{ USE_LABEL[g.kind] }}（{{ g.total }}）</template></SectionTitle>
           <ul class="list">
-            <li v-for="u in g.list" :key="u.id" class="line">
-              <span class="name">{{ u.name }}</span>
-              <span class="detail">{{ u.category ? `${u.category}として ${u.num}pt` : `×${u.num}` }}</span>
+            <li v-for="u in g.list" :key="u.id">
+              <RouterLink :to="useLink(u)" class="line link">
+                <span class="name">{{ u.name }}</span>
+                <span class="detail">{{ u.category ? `${u.category}として ${u.num}pt` : `×${u.num}` }}</span>
+              </RouterLink>
             </li>
           </ul>
         </div>

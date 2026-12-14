@@ -78,7 +78,7 @@ const state = (w: Weapon) => (store.weaponMarks.has(w.id) ? 'mark' : owned.value
     <ul v-else class="list">
       <li v-for="r in rows.slice(0, limit)" :key="r.weapon.id" class="row" :class="state(r.weapon)" :style="{ '--depth': query ? 0 : Math.min(r.depth, 6) }">
         <span class="main">
-          <span class="name">{{ r.weapon.name }}</span>
+          <RouterLink :to="`/weapon/${r.weapon.id}`" class="name">{{ r.weapon.name }}</RouterLink>
           <span class="detail">
             レア{{ r.weapon.rare }}・攻撃{{ r.weapon.atk }}<template v-if="r.weapon.crit">・会心{{ r.weapon.crit }}%</template><template v-if="r.weapon.elements.length">・{{ elementText(r.weapon) }}</template>・スロット {{ slotLabel(r.weapon.slots) }}
           </span>
@@ -112,7 +112,7 @@ const state = (w: Weapon) => (store.weaponMarks.has(w.id) ? 'mark' : owned.value
 }
 .row + .row { border-top: 1px solid var(--border-weak); }
 .main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.name { font-size: 14px; }
+.name { font-size: 14px; color: inherit; }
 .row.mark .name { font-weight: 700; }
 .detail { font-size: 12px; color: var(--card-sub); }
 .own-btn {

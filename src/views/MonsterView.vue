@@ -150,13 +150,13 @@ function back() {
             <li v-for="i in monster.inflicts" :key="i.kind" class="line">
               <span class="name">{{ INFLICT_LABEL[i.kind] }}</span>
               <span class="detail">
-                <template v-if="INFLICT_SKILLS[i.kind].length">あると楽：{{ INFLICT_SKILLS[i.kind].map((s) => skillName.get(s)).join('・') }}</template>
+                <template v-if="INFLICT_SKILLS[i.kind].length">あると楽：<template v-for="(s, k) in INFLICT_SKILLS[i.kind]" :key="s"><template v-if="k">・</template><RouterLink :to="`/skill/${s}`">{{ skillName.get(s) }}</RouterLink></template></template>
                 <template v-else>耐性スキルなし</template>
               </span>
             </li>
             <li v-for="e in elementOnly" :key="e.element" class="line">
               <span class="name">{{ ELEMENT_NAME[e.element] }}属性の攻撃</span>
-              <span class="detail">あると楽：{{ skillName.get(ELEMENT_RESIST[e.element]) }}</span>
+              <span class="detail">あると楽：<RouterLink :to="`/skill/${ELEMENT_RESIST[e.element]}`">{{ skillName.get(ELEMENT_RESIST[e.element]) }}</RouterLink></span>
             </li>
           </ul>
         </section>
@@ -210,11 +210,13 @@ function back() {
         <section v-for="g in questGroups" :key="g.c" class="group">
           <SectionTitle><template #title>{{ QUEST_CATEGORY_LABEL[g.c] }}</template></SectionTitle>
           <ul class="list">
-            <li v-for="q in g.list" :key="q.no" class="line">
-              <span class="star">★{{ q.star }}</span>
-              <span class="name">{{ q.name }}</span>
-              <span class="detail">{{ q.mapName ?? '' }}</span>
-              <UiBadge v-if="q.monsterIds.length === 1" variant="accent">単体</UiBadge>
+            <li v-for="q in g.list" :key="q.no">
+              <RouterLink :to="`/quest/${q.no}`" class="line link">
+                <span class="star">★{{ q.star }}</span>
+                <span class="name">{{ q.name }}</span>
+                <span class="detail">{{ q.mapName ?? '' }}</span>
+                <UiBadge v-if="q.monsterIds.length === 1" variant="accent">単体</UiBadge>
+              </RouterLink>
             </li>
           </ul>
         </section>

@@ -49,9 +49,10 @@ export function toggleFavorite(v: Visited) {
   save(FAV_KEY, favorites.value)
 }
 
-/** その種類の詳しいページの場所。まだページがない種類は null */
+const PAGE_PATH: Record<SearchKind, string> = {
+  monster: 'monster', item: 'item', skill: 'skill', deco: 'deco', armor: 'armor', weapon: 'weapon', quest: 'quest', map: 'map',
+}
+/** その種類の詳しいページの場所 */
 export function pageOf(kind: SearchKind, id: string): string | null {
-  if (kind === 'monster') return `/monster/${id}`
-  if (kind === 'item') return `/item/${id}`
-  return null
+  return PAGE_PATH[kind] ? `/${PAGE_PATH[kind]}/${encodeURIComponent(id)}` : null
 }

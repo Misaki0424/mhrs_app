@@ -11,7 +11,7 @@ const items = [
     to: '/',
     label: 'さがす',
     icon: '<circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />',
-    match: (p: string) => p === '/' || p.startsWith('/monster') || p.startsWith('/item'),
+    match: (p: string) => p === '/' || /^\/(monster|item|skill|deco|armor|weapon|quest|map)\//.test(p),
   },
   {
     to: '/holdings',

@@ -1,5 +1,5 @@
 // ゲームデータの読み込み。大きいファイルは、その画面を開いた時に1回だけ読む（2回目からは同じものを使う）
-import type { ArmorSeries, Decoration, GatheringMap, Item, Monster, Quest, SearchRow, Skill, SkillAlchemy, Weapon } from './types'
+import type { ArmorSeries, Decoration, GatheringMap, Item, Monster, Quest, RampageSkill, SearchRow, Skill, SkillAlchemy, Weapon } from './types'
 
 function once<T>(load: () => Promise<{ default: unknown }>): () => Promise<T> {
   let p: Promise<T> | null = null
@@ -16,3 +16,4 @@ export const loadWeapons = once<Weapon[]>(() => import('./generated/weapons.json
 export const loadQuests = once<Quest[]>(() => import('./generated/quests.json'))
 export const loadGathering = once<GatheringMap[]>(() => import('./generated/gathering.json'))
 export const loadAlchemy = once<SkillAlchemy[]>(() => import('./generated/alchemy.json'))
+export const loadRampageSkills = once<RampageSkill[]>(() => import('./generated/rampage-skills.json'))

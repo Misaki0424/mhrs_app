@@ -143,6 +143,7 @@ const viewPiece = (p: ArmorPiece) => applyAugment(p, store.armor.get(p.id))
               <WishButton kind="armor" :target-id="p.id" :name="p.name" />
             </div>
             <div class="piece-actions">
+              <RouterLink :to="`/armor/${s.id}`" class="link">ページ</RouterLink>
               <button type="button" class="link" @click="togglePiece(p)">{{ store.armor.has(p.id) ? '持ってるを外す' : '持ってる' }}</button>
               <button v-if="store.armor.has(p.id) && s.rank === 'master'" type="button" class="link" @click="editing = editing === p.id ? null : p.id">傀異錬成</button>
             </div>
